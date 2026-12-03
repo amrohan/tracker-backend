@@ -1,0 +1,17 @@
+bin/
+obj/
+bin\Debug/
+**/bin*/
+**/obj*/
+App_Data/
+publish/
+src/PersonalTracker.Api/wwwroot/*
+!src/PersonalTracker.Api/wwwroot/.gitkeep
+.vs/
+*.user
+
+# Local configuration & secrets (copy appsettings.example.json locally)
+src/PersonalTracker.Api/appsettings.json
+src/PersonalTracker.Api/appsettings.*.json
+!src/PersonalTracker.Api/appsettings.example.json
+!src/PersonalTracker.Api/appsettings.Development.example.json
