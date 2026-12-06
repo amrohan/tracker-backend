@@ -10,6 +10,7 @@ public static class DependencyInjection
         // One handler per field type. To add a new type, add a handler here.
         services.AddSingleton<IFieldTypeHandler>(new TextFieldHandler(FieldType.Text, "Text", 500));
         services.AddSingleton<IFieldTypeHandler>(new TextFieldHandler(FieldType.LongText, "Long text", 20_000));
+        services.AddSingleton<IFieldTypeHandler, RichTextFieldHandler>();
         services.AddSingleton<IFieldTypeHandler, UrlFieldHandler>();
         services.AddSingleton<IFieldTypeHandler>(new NumberFieldHandler(FieldType.Number, "Number", isCurrency: false));
         services.AddSingleton<IFieldTypeHandler>(new NumberFieldHandler(FieldType.Currency, "Currency",

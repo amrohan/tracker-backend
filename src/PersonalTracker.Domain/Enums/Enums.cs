@@ -2,7 +2,7 @@ namespace PersonalTracker.Domain.Enums;
 
 public enum FieldType
 {
-    Text, LongText, Number, Currency, Date, DateTime, Boolean,
+    Text, LongText, RichText, Number, Currency, Date, DateTime, Boolean,
     Select, MultiSelect, Rating, Reference, MultiReference, Url
 }
 

@@ -30,7 +30,7 @@ public static class FilterEvaluator
     {
         var key = field.Key;
         var needle = OperandString(f.Value, field);
-        string? Get(RecordRow r) => r.Get(key) is { } e && e.ValueKind == JsonValueKind.String ? e.GetString() : null;
+        string? Get(RecordRow r) => r.Get(key) is { } e ? RichTextContent.ToPlainTextOrString(e) : null;
 
         switch (op)
         {

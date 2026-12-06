@@ -98,8 +98,14 @@ public static class ApiExtensions
                         }
                     )
             );
-            var resetPermitLimit = configuration.GetValue("RateLimiting:PasswordResetPermitLimit", 5);
-            var resetWindowMinutes = configuration.GetValue("RateLimiting:PasswordResetWindowMinutes", 15);
+            var resetPermitLimit = configuration.GetValue(
+                "RateLimiting:PasswordResetPermitLimit",
+                5
+            );
+            var resetWindowMinutes = configuration.GetValue(
+                "RateLimiting:PasswordResetWindowMinutes",
+                15
+            );
             options.AddPolicy(
                 "password-reset",
                 context =>

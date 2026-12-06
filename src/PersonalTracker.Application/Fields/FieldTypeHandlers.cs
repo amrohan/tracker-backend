@@ -40,11 +40,59 @@ public sealed class TextFieldHandler(FieldType type, string label, int maxLength
     public override object? NormalizeValue(JsonElement value, Field field, JsonElement? existing, out string? error)
     {
         error = null;
-        if (value.ValueKind != JsonValueKind.String) { error = "Must be text."; return null; }
-        var s = value.GetString()!.Trim();
+        string raw;
+        if (value.ValueKind == JsonValueKind.String)
+            raw = value.GetString()!;
+        else if (RichTextContent.IsRichTextDocument(value))
+            raw = RichTextContent.ExtractPlainText(value);
+        else
+        {
+            error = "Must be text.";
+            return null;
+        }
+
+        var s = raw.Trim();
         if (s.Length == 0) return null;
         if (s.Length > maxLength) { error = $"Must be at most {maxLength} characters."; return null; }
         return s;
+    }
+}
+
+public sealed class RichTextFieldHandler : FieldTypeHandlerBase
+{
+    public override FieldType Type => FieldType.RichText;
+    public override string Label => "Rich text";
+    public override ValueKind Kind => ValueKind.Text;
+
+    public override FieldConfig NormalizeConfig(FieldConfig? input, ConfigContext context, ErrorBag errors)
+    {
+        var placeholder = input?.Placeholder?.Trim();
+        if (string.IsNullOrEmpty(placeholder)) placeholder = null;
+        else if (placeholder.Length > 160)
+            errors.Add("config.placeholder", "Placeholder must be at most 160 characters.");
+
+        JsonElement? defaultValue = null;
+        if (input?.DefaultValue is { } rawDefault && !JsonValues.IsEmpty(rawDefault))
+        {
+            var normalized = RichTextContent.NormalizeAndValidate(rawDefault, out var err);
+            if (err is not null) errors.Add("config.defaultValue", err);
+            else defaultValue = normalized;
+        }
+
+        return new FieldConfig
+        {
+            Placeholder = placeholder,
+            DefaultValue = defaultValue
+        };
+    }
+
+    public override object? NormalizeValue(JsonElement value, Field field, JsonElement? existing, out string? error) =>
+        RichTextContent.NormalizeAndValidate(value, out error);
+
+    public override string? ToDisplayText(JsonElement value, Field field)
+    {
+        var text = RichTextContent.ExtractPlainText(value);
+        return text.Length > 0 ? text : null;
     }
 }
 

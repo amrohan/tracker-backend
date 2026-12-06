@@ -12,6 +12,9 @@ public static class JsonValues
         JsonValueKind.Undefined or JsonValueKind.Null => true,
         JsonValueKind.String => string.IsNullOrWhiteSpace(e.GetString()),
         JsonValueKind.Array => e.GetArrayLength() == 0,
+        JsonValueKind.Object => RichTextContent.IsRichTextDocument(e)
+            ? !RichTextContent.HasMeaningfulContent(e)
+            : !e.EnumerateObject().Any(),
         _ => false
     };
 

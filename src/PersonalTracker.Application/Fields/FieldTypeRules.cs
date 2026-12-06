@@ -50,9 +50,10 @@ public static class FieldTypeConversions
     /// <summary>Type changes that never need a data migration beyond re-validation.</summary>
     public static IReadOnlyList<FieldType> TargetsFrom(FieldType from) => from switch
     {
-        FieldType.Text => [FieldType.LongText, FieldType.Url],
-        FieldType.LongText => [FieldType.Text, FieldType.Url],
-        FieldType.Url => [FieldType.Text, FieldType.LongText],
+        FieldType.Text => [FieldType.LongText, FieldType.RichText, FieldType.Url],
+        FieldType.LongText => [FieldType.Text, FieldType.RichText, FieldType.Url],
+        FieldType.RichText => [FieldType.LongText, FieldType.Text],
+        FieldType.Url => [FieldType.Text, FieldType.LongText, FieldType.RichText],
         FieldType.Number => [FieldType.Currency],
         FieldType.Currency => [FieldType.Number],
         _ => []

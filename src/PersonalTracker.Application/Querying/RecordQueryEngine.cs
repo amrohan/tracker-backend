@@ -140,7 +140,7 @@ public sealed class RecordQueryEngine(IFieldTypeRegistry registry, IReferenceRes
         switch (handler.Kind)
         {
             case ValueKind.Text:
-                return v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+                return RichTextContent.ToPlainTextOrString(v);
             case ValueKind.Number:
                 if (JsonValues.TryGetDecimal(v, out var number)) return number;
                 return null;
