@@ -203,7 +203,13 @@ public sealed class ShareLinkRepository(AppDbContext db) : IShareLinkRepository
 {
     public Task<List<ShareLink>> ListByCollectionAsync(Guid collectionId, Guid ownerId, CancellationToken ct) =>
         db.ShareLinks.AsNoTracking()
-            .Where(l => l.CollectionId == collectionId && l.OwnerId == ownerId)
+            .Where(l => l.CollectionId == collectionId && l.OwnerId == ownerId && l.RecordId == null)
+            .OrderByDescending(l => l.CreatedAt)
+            .ToListAsync(ct);
+
+    public Task<List<ShareLink>> ListByRecordAsync(Guid recordId, Guid ownerId, CancellationToken ct) =>
+        db.ShareLinks.AsNoTracking()
+            .Where(l => l.RecordId == recordId && l.OwnerId == ownerId)
             .OrderByDescending(l => l.CreatedAt)
             .ToListAsync(ct);
 

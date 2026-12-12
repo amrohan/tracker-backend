@@ -27,6 +27,29 @@ public static class SharingEndpoints
             return Results.NoContent();
         });
 
+        var recordLinks = app.MapGroup("/api/records/{recordId:guid}/share-links")
+            .WithTags("Sharing")
+            .RequireAuthorization();
+
+        recordLinks.MapGet("/", (Guid recordId, IShareLinkService s, CancellationToken ct) =>
+            s.ListRecordLinksAsync(recordId, ct));
+
+        recordLinks.MapPost("/", (
+            Guid recordId,
+            CreateRecordShareLinkRequest request,
+            IShareLinkService s,
+            CancellationToken ct) => s.CreateRecordLinkAsync(recordId, request, ct));
+
+        recordLinks.MapDelete("/{linkId:guid}", async (
+            Guid recordId,
+            Guid linkId,
+            IShareLinkService s,
+            CancellationToken ct) =>
+        {
+            await s.DeleteRecordLinkAsync(recordId, linkId, ct);
+            return Results.NoContent();
+        });
+
         // ─── Public view (no auth) ────────────────────────────────────────────────
         var pub = app.MapGroup("/api/public").WithTags("Public");
 
@@ -36,6 +59,16 @@ public static class SharingEndpoints
         pub.MapGet("/share/{token}/records", (
             string token, int? page, int? pageSize, IShareLinkService s, CancellationToken ct) =>
             s.GetPublicRecordsAsync(token, page ?? 1, pageSize ?? 50, ct)).AllowAnonymous();
+
+        pub.MapGet("/record-share/{token}", (
+            string token, IShareLinkService s, CancellationToken ct) =>
+            s.GetSharedRecordAsync(token, isAuthenticated: false, ct)).AllowAnonymous();
+
+        app.MapGet("/api/record-share/{token}", (
+                string token, IShareLinkService s, CancellationToken ct) =>
+                s.GetSharedRecordAsync(token, isAuthenticated: true, ct))
+            .WithTags("Sharing")
+            .RequireAuthorization();
 
         // ─── Collaborators (owner-only, requires auth) ────────────────────────────
         var collabs = app.MapGroup("/api/collections/{collectionId:guid}/collaborators")

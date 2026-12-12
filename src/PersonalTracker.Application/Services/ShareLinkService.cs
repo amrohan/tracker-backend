@@ -10,7 +10,10 @@ namespace PersonalTracker.Application.Services;
 public sealed class ShareLinkService(
     IShareLinkRepository repo,
     ICollectionRepository collections,
+    IFieldRepository fields,
     IRecordRepository records,
+    IFieldTypeRegistry registry,
+    IReferenceResolver resolver,
     ICurrentUser currentUser,
     IUnitOfWork uow,
     IUserRepository users) : IShareLinkService
@@ -58,51 +61,163 @@ public sealed class ShareLinkService(
         await uow.SaveChangesAsync(ct);
     }
 
+    public async Task<IReadOnlyList<RecordShareLinkDto>> ListRecordLinksAsync(
+        Guid recordId, CancellationToken ct)
+    {
+        var ownerId = currentUser.Id;
+        await EnsureRecordOwnerAsync(recordId, ownerId, ct);
+        var links = await repo.ListByRecordAsync(recordId, ownerId, ct);
+        return links.Select(ToRecordDto).ToList();
+    }
+
+    public async Task<RecordShareLinkDto> CreateRecordLinkAsync(
+        Guid recordId, CreateRecordShareLinkRequest request, CancellationToken ct)
+    {
+        var ownerId = currentUser.Id;
+        var record = await EnsureRecordOwnerAsync(recordId, ownerId, ct);
+        var link = new ShareLink
+        {
+            CollectionId = record.CollectionId,
+            OwnerId = ownerId,
+            RecordId = recordId,
+            Token = GenerateToken(),
+            RequiresSignIn = request.RequiresSignIn,
+            IsActive = true,
+            CreatedAt = DateTime.UtcNow,
+        };
+        await repo.AddAsync(link, ct);
+        await uow.SaveChangesAsync(ct);
+        return ToRecordDto(link);
+    }
+
+    public async Task DeleteRecordLinkAsync(
+        Guid recordId, Guid linkId, CancellationToken ct)
+    {
+        var link = await GetOwnedLinkAsync(linkId, ct);
+        if (link.RecordId != recordId)
+            throw new NotFoundException("Record share link not found.");
+        repo.Remove(link);
+        await uow.SaveChangesAsync(ct);
+    }
+
     public async Task<PublicCollectionDto> GetPublicCollectionAsync(string token, CancellationToken ct)
     {
         var link = await GetActiveLink(token, ct);
+        if (link.RecordId is not null)
+            throw new NotFoundException("Share link not found.");
 
-        var col = await collections.GetAsync(link.CollectionId, link.OwnerId, includeFields: true, track: false, ct)
-                  ?? throw new NotFoundException("Collection not found.");
-
-        var owner = await users.GetByIdAsync(link.OwnerId, ct);
-
-        return new PublicCollectionDto(
-            col.Id, col.Name, col.Description, col.Icon,
-            col.CoverType.ToString().ToLowerInvariant(), col.CoverValue,
-            col.CoverUpdatedAt.HasValue ? new DateTimeOffset(col.CoverUpdatedAt.Value).ToUnixTimeSeconds() : null,
-            col.Fields
-               .OrderBy(f => f.SortOrder)
-               .Select(f => new PublicFieldDto(f.Id, f.Name, f.Key, f.Type.ToString(), f.IsTitle, f.ShowInList))
-               .ToList(),
-            owner?.DisplayName ?? "Unknown");
+        return await ToPublicCollectionAsync(link, ct);
     }
 
     public async Task<PublicRecordListDto> GetPublicRecordsAsync(string token, int page, int pageSize, CancellationToken ct)
     {
         var link = await GetActiveLink(token, ct);
+        if (link.RecordId is not null)
+            throw new NotFoundException("Share link not found.");
 
         pageSize = Math.Clamp(pageSize, 1, 100);
         page = Math.Max(1, page);
 
         // Fetch all records for the owner's collection, no user-scoped filter needed here
         var all = await records.ListByCollectionAsync(link.CollectionId, link.OwnerId, track: false, ct);
+        var collectionFields = await fields.ListByCollectionAsync(link.CollectionId, track: false, ct);
         var total = all.Count;
-        var items = all
+        var pageRecords = all
             .OrderByDescending(r => r.CreatedAt)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
+            .ToList();
+        var items = pageRecords
             .Select(r => new PublicRecordDto(
                 r.Id,
                 DeserializeValues(r.Data),
                 r.CreatedAt,
                 r.UpdatedAt))
             .ToList();
+        var referenceFields = collectionFields
+            .Where(f => registry.Get(f.Type).IsReference)
+            .ToList();
+        var referenceIds = pageRecords
+            .SelectMany(r =>
+                ReferenceIds.From(
+                    new RecordRow(r, RecordData.Parse(r.Data)),
+                    referenceFields))
+            .Distinct()
+            .ToList();
+        var references = await resolver.ResolveAsync(link.OwnerId, referenceIds, ct);
 
-        return new PublicRecordListDto(items, total, page, pageSize);
+        return new PublicRecordListDto(items, total, page, pageSize, references);
+    }
+
+    public async Task<PublicRecordShareDto> GetSharedRecordAsync(
+        string token, bool isAuthenticated, CancellationToken ct)
+    {
+        var link = await GetActiveLink(token, ct);
+        if (link.RecordId is not { } recordId)
+            throw new NotFoundException("Record share link not found.");
+        if (link.RequiresSignIn && !isAuthenticated)
+            throw new AuthenticationFailedException("Sign in to open this record.");
+
+        var record = await records.GetAsync(recordId, link.OwnerId, track: false, ct)
+                     ?? throw new NotFoundException("Record not found.");
+        var collection = await ToPublicCollectionAsync(link, ct);
+        var recordFields = await fields.ListByCollectionAsync(
+            link.CollectionId, track: false, ct);
+        var referenceFields = recordFields
+            .Where(f => registry.Get(f.Type).IsReference)
+            .ToList();
+        var row = new RecordRow(record, RecordData.Parse(record.Data));
+        var references = await resolver.ResolveAsync(
+            link.OwnerId,
+            ReferenceIds.From(row, referenceFields),
+            ct);
+        var publicRecord = new PublicRecordDto(
+            record.Id,
+            DeserializeValues(record.Data),
+            record.CreatedAt,
+            record.UpdatedAt);
+
+        return new PublicRecordShareDto(collection, publicRecord, references);
     }
 
     // ─── helpers ───────────────────────────────────────────────────────────────
+
+    private async Task<TrackerRecord> EnsureRecordOwnerAsync(
+        Guid recordId, Guid ownerId, CancellationToken ct)
+    {
+        var record = await records.GetAsync(recordId, ownerId, track: false, ct)
+                     ?? throw new NotFoundException("Record not found.");
+        var collection = await collections.GetAsync(
+            record.CollectionId, ownerId, includeFields: false, track: false, ct)
+                         ?? throw new NotFoundException("Collection not found.");
+        if (collection.UserId != ownerId)
+            throw new ForbiddenException("Only the collection owner can manage record share links.");
+        return record;
+    }
+
+    private async Task<PublicCollectionDto> ToPublicCollectionAsync(
+        ShareLink link, CancellationToken ct)
+    {
+        var col = await collections.GetAsync(
+                      link.CollectionId, link.OwnerId, includeFields: true, track: false, ct)
+                  ?? throw new NotFoundException("Collection not found.");
+        var owner = await users.GetByIdAsync(link.OwnerId, ct);
+
+        return new PublicCollectionDto(
+            col.Id, col.Name, col.Description, col.Icon,
+            col.CoverType.ToString().ToLowerInvariant(), col.CoverValue,
+            col.CoverUpdatedAt.HasValue
+                ? new DateTimeOffset(col.CoverUpdatedAt.Value).ToUnixTimeSeconds()
+                : null,
+            col.Fields
+                .OrderBy(f => f.SortOrder)
+                .Select(f => new PublicFieldDto(
+                    f.Id, f.Name, f.Key,
+                    JsonNamingPolicy.CamelCase.ConvertName(f.Type.ToString()),
+                    f.IsTitle, f.ShowInList))
+                .ToList(),
+            owner?.DisplayName ?? "Unknown");
+    }
 
     private async Task EnsureOwnerAsync(Guid collectionId, Guid uid, CancellationToken ct)
     {
@@ -142,19 +257,32 @@ public sealed class ShareLinkService(
         var dict = new Dictionary<string, object?>();
         foreach (var prop in doc.RootElement.EnumerateObject())
         {
-            dict[prop.Name] = prop.Value.ValueKind switch
-            {
-                System.Text.Json.JsonValueKind.String => prop.Value.GetString(),
-                System.Text.Json.JsonValueKind.Number => prop.Value.TryGetInt64(out var l) ? (object?)l : prop.Value.GetDouble(),
-                System.Text.Json.JsonValueKind.True => true,
-                System.Text.Json.JsonValueKind.False => false,
-                System.Text.Json.JsonValueKind.Null => null,
-                _ => prop.Value.GetRawText(),
-            };
+            dict[prop.Name] = ToObject(prop.Value);
         }
         return dict;
     }
 
+    private static object? ToObject(JsonElement value) =>
+        value.ValueKind switch
+        {
+            JsonValueKind.String => value.GetString(),
+            JsonValueKind.Number => value.TryGetInt64(out var integer)
+                ? integer
+                : value.GetDouble(),
+            JsonValueKind.True => true,
+            JsonValueKind.False => false,
+            JsonValueKind.Null => null,
+            JsonValueKind.Array => value.EnumerateArray().Select(ToObject).ToList(),
+            JsonValueKind.Object => value
+                .EnumerateObject()
+                .ToDictionary(item => item.Name, item => ToObject(item.Value)),
+            _ => null,
+        };
+
     private static ShareLinkDto ToDto(ShareLink l) =>
         new(l.Id, l.CollectionId, l.Token, l.Label, l.ExpiresAt, l.IsActive, l.CreatedAt);
+
+    private static RecordShareLinkDto ToRecordDto(ShareLink link) =>
+        new(link.Id, link.RecordId!.Value, link.Token, link.RequiresSignIn,
+            link.IsActive, link.CreatedAt);
 }

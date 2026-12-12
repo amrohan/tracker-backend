@@ -80,9 +80,15 @@ public interface IShareLinkService
     Task<ShareLinkDto> CreateAsync(Guid collectionId, CreateShareLinkRequest request, CancellationToken ct);
     Task<ShareLinkDto> RevokeAsync(Guid linkId, CancellationToken ct);
     Task DeleteAsync(Guid linkId, CancellationToken ct);
+    Task<IReadOnlyList<RecordShareLinkDto>> ListRecordLinksAsync(Guid recordId, CancellationToken ct);
+    Task<RecordShareLinkDto> CreateRecordLinkAsync(
+        Guid recordId, CreateRecordShareLinkRequest request, CancellationToken ct);
+    Task DeleteRecordLinkAsync(Guid recordId, Guid linkId, CancellationToken ct);
     /// <summary>Resolves token → collection (public, no auth).</summary>
     Task<PublicCollectionDto> GetPublicCollectionAsync(string token, CancellationToken ct);
     Task<PublicRecordListDto> GetPublicRecordsAsync(string token, int page, int pageSize, CancellationToken ct);
+    Task<PublicRecordShareDto> GetSharedRecordAsync(
+        string token, bool isAuthenticated, CancellationToken ct);
 }
 
 public interface ICollaboratorService

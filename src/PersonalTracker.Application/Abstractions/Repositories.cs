@@ -69,6 +69,7 @@ public interface ISavedFilterRepository
 public interface IShareLinkRepository
 {
     Task<List<ShareLink>> ListByCollectionAsync(Guid collectionId, Guid ownerId, CancellationToken ct);
+    Task<List<ShareLink>> ListByRecordAsync(Guid recordId, Guid ownerId, CancellationToken ct);
     Task<ShareLink?> GetAsync(Guid id, Guid ownerId, CancellationToken ct);
     Task<ShareLink?> GetByTokenAsync(string token, CancellationToken ct);
     Task AddAsync(ShareLink link, CancellationToken ct);

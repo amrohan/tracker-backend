@@ -319,6 +319,12 @@ namespace PersonalTracker.Infrastructure.Migrations
                     b.Property<Guid>("OwnerId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("RecordId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("RequiresSignIn")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("Token")
                         .IsRequired()
                         .HasMaxLength(64)
@@ -332,6 +338,8 @@ namespace PersonalTracker.Infrastructure.Migrations
                         .IsUnique();
 
                     b.HasIndex("CollectionId", "OwnerId");
+
+                    b.HasIndex("RecordId", "OwnerId");
 
                     b.ToTable("ShareLinks", (string)null);
                 });
@@ -493,6 +501,11 @@ namespace PersonalTracker.Infrastructure.Migrations
                         .HasForeignKey("OwnerId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.HasOne("PersonalTracker.Domain.Entities.TrackerRecord", null)
+                        .WithMany()
+                        .HasForeignKey("RecordId")
+                        .OnDelete(DeleteBehavior.Cascade);
                 });
 
             modelBuilder.Entity("PersonalTracker.Domain.Entities.TrackerRecord", b =>

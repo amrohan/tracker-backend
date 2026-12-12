@@ -159,6 +159,7 @@ public sealed class ShareLinkConfiguration : IEntityTypeConfiguration<ShareLink>
         b.Property(x => x.Label).HasMaxLength(100);
         b.HasIndex(x => x.Token).IsUnique();
         b.HasIndex(x => new { x.CollectionId, x.OwnerId });
+        b.HasIndex(x => new { x.RecordId, x.OwnerId });
 
         b.HasOne<Collection>()
             .WithMany()
@@ -168,6 +169,11 @@ public sealed class ShareLinkConfiguration : IEntityTypeConfiguration<ShareLink>
         b.HasOne<User>()
             .WithMany()
             .HasForeignKey(x => x.OwnerId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        b.HasOne<TrackerRecord>()
+            .WithMany()
+            .HasForeignKey(x => x.RecordId)
             .OnDelete(DeleteBehavior.Cascade);
     }
 }

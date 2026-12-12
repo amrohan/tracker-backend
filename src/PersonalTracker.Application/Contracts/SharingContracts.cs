@@ -7,6 +7,9 @@ public sealed record ShareLinkDto(
     DateTime? ExpiresAt, bool IsActive, DateTime CreatedAt);
 
 public sealed record CreateShareLinkRequest(string? Label, DateTime? ExpiresAt);
+public sealed record CreateRecordShareLinkRequest(bool RequiresSignIn);
+public sealed record RecordShareLinkDto(
+    Guid Id, Guid RecordId, string Token, bool RequiresSignIn, bool IsActive, DateTime CreatedAt);
 
 // ─── Collaborators ────────────────────────────────────────────────────────────
 
@@ -33,4 +36,9 @@ public sealed record PublicRecordDto(
     DateTime CreatedAt, DateTime UpdatedAt);
 
 public sealed record PublicRecordListDto(
-    IReadOnlyList<PublicRecordDto> Items, int Total, int Page, int PageSize);
+    IReadOnlyList<PublicRecordDto> Items, int Total, int Page, int PageSize,
+    IReadOnlyDictionary<Guid, RecordReferenceDto> References);
+
+public sealed record PublicRecordShareDto(
+    PublicCollectionDto Collection, PublicRecordDto Record,
+    IReadOnlyDictionary<Guid, RecordReferenceDto> References);

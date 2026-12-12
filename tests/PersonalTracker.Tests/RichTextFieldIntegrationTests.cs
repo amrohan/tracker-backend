@@ -349,4 +349,5 @@ public sealed class RichTextFieldIntegrationTests
         var afterBack = await client.GetFromJsonAsync<RecordDetailResult>($"/api/records/{plainCreated.Record.Id}", JsonDefaults.Options);
         Assert.Equal("doc", afterBack!.Record.Values["content"].GetProperty("type").GetString());
     }
+
 }

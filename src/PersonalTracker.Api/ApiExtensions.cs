@@ -33,6 +33,7 @@ public static class ApiExtensions
                 {
                     policy
                         .WithOrigins(
+                            "http://localhost:4200",
                             "https://trackoo.pages.dev",
                             "https://tracker.amrohan.in"
                         )
