@@ -15,4 +15,10 @@ public sealed class FieldConfig
     public JsonElement? DefaultValue { get; set; }
     public string? Formula { get; set; }
     public FormulaResultType? FormulaResultType { get; set; }
+    public string? RelationFieldName { get; set; }
+    public string? TargetFieldKey { get; set; }
+    public AggregationType? RollupAggregation { get; set; }
+    public FieldType? TargetFieldType { get; set; }
+    public ValueKind? ComputedValueKind { get; set; }
+    public bool? RelationIsMultiple { get; set; }
 }

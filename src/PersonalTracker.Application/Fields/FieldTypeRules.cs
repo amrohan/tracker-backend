@@ -72,12 +72,13 @@ public static class FieldTypeCatalog
 
 public static class TitleFieldPicker
 {
-    /// <summary>Explicit title, then a text/non-reference field; formula fields are not implicit titles.</summary>
+    /// <summary>Explicit title, then a text/non-reference field; computed fields are not implicit titles.</summary>
     public static Field? Pick(IReadOnlyList<Field> fields)
     {
         var ordered = fields.OrderBy(f => f.SortOrder).ToList();
         return ordered.FirstOrDefault(f => f.IsTitle)
                ?? ordered.FirstOrDefault(f => f.Type == FieldType.Text)
-               ?? ordered.FirstOrDefault(f => f.Type is not (FieldType.Reference or FieldType.MultiReference or FieldType.Formula));
+               ?? ordered.FirstOrDefault(f => f.Type is not (
+                   FieldType.Reference or FieldType.MultiReference or FieldType.Formula or FieldType.Lookup or FieldType.Rollup));
     }
 }

@@ -15,7 +15,10 @@ public interface IRecordQueryEngine
 /// In-memory query pipeline over JSON records. It sits behind an interface so it can be replaced by a
 /// SQL implementation (json_extract / jsonb) without touching endpoints or services.
 /// </summary>
-public sealed class RecordQueryEngine(IFieldTypeRegistry registry, IReferenceResolver resolver) : IRecordQueryEngine
+public sealed class RecordQueryEngine(
+    IFieldTypeRegistry registry,
+    IReferenceResolver resolver,
+    IRelationFieldEvaluator relationFieldEvaluator) : IRecordQueryEngine
 {
     public async Task<IReadOnlyList<RecordRow>> ExecuteAsync(
         Guid userId, IReadOnlyList<Field> fields, IEnumerable<TrackerRecord> records,
@@ -26,6 +29,7 @@ public sealed class RecordQueryEngine(IFieldTypeRegistry registry, IReferenceRes
 
         var formulaProgram = FormulaProgram.Compile(fields);
         var rows = records.Select(r => new RecordRow(r, RecordData.Parse(r.Data))).ToList();
+        await relationFieldEvaluator.ApplyAsync(userId, fields, rows, ct);
         foreach (var row in rows)
             formulaProgram.Apply(row.Values);
         var fieldsById = fields.ToDictionary(f => f.Id);

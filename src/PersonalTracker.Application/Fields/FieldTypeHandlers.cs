@@ -421,3 +421,72 @@ public sealed class ReferenceFieldHandler(bool multiple) : FieldTypeHandlerBase
     /// <summary>Raw ids are not human readable; labels are resolved separately.</summary>
     public override string? ToDisplayText(JsonElement value, Field field) => null;
 }
+
+public sealed class RelationComputedFieldHandler(bool isRollup) : FieldTypeHandlerBase
+{
+    private static readonly AggregationType[] Numeric =
+        [AggregationType.Count, AggregationType.Sum, AggregationType.Average, AggregationType.Min, AggregationType.Max];
+    private static readonly AggregationType[] Dates =
+        [AggregationType.Count, AggregationType.Min, AggregationType.Max];
+    private static readonly AggregationType[] CountOnly = [AggregationType.Count];
+
+    public override FieldType Type => isRollup ? FieldType.Rollup : FieldType.Lookup;
+    public override string Label => isRollup ? "Rollup" : "Lookup";
+    public override ValueKind Kind => ValueKind.Text;
+    public override IReadOnlyList<AggregationType> Aggregations => Numeric;
+
+    public override ValueKind KindFor(Field field)
+    {
+        if (!isRollup && field.Config.RelationIsMultiple == true)
+            return ValueKind.MultiChoice;
+        return field.Config.ComputedValueKind ?? ValueKind.Text;
+    }
+
+    public override bool IsSearchableFor(Field field) =>
+        KindFor(field) != ValueKind.Boolean && KindFor(field) != ValueKind.DateTime;
+
+    public override IReadOnlyList<AggregationType> AggregationsFor(Field field) => KindFor(field) switch
+    {
+        ValueKind.Number => Numeric,
+        ValueKind.Date or ValueKind.DateTime => Dates,
+        _ => CountOnly
+    };
+
+    public override FieldConfig NormalizeConfig(FieldConfig? input, ConfigContext context, ErrorBag errors)
+    {
+        var relationFieldName = input?.RelationFieldName?.Trim();
+        if (string.IsNullOrEmpty(relationFieldName))
+            errors.Add("config.relationFieldName", "Choose a reference field.");
+        else if (relationFieldName.Length > 80)
+            errors.Add("config.relationFieldName", "The reference field name is too long.");
+
+        var targetFieldKey = input?.TargetFieldKey?.Trim();
+        if (string.IsNullOrEmpty(targetFieldKey))
+            errors.Add("config.targetFieldKey", "Choose a field from the referenced collection.");
+        else if (targetFieldKey.Length > 120)
+            errors.Add("config.targetFieldKey", "The selected target field is invalid.");
+
+        AggregationType? rollupAggregation = null;
+        if (isRollup)
+        {
+            var value = input?.RollupAggregation ?? AggregationType.Count;
+            if (value is not (AggregationType.Count or AggregationType.Sum or AggregationType.Average or AggregationType.Min or AggregationType.Max))
+                errors.Add("config.rollupAggregation", "Choose a supported rollup aggregation.");
+            else
+                rollupAggregation = value;
+        }
+
+        return new FieldConfig
+        {
+            RelationFieldName = relationFieldName,
+            TargetFieldKey = targetFieldKey,
+            RollupAggregation = rollupAggregation
+        };
+    }
+
+    public override object? NormalizeValue(JsonElement value, Field field, JsonElement? existing, out string? error)
+    {
+        error = $"{Label} fields are read-only.";
+        return null;
+    }
+}

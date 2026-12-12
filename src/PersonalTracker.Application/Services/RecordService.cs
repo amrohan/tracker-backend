@@ -12,6 +12,7 @@ public sealed class RecordService(
     ICollaboratorRepository collaborators,
     IFieldTypeRegistry registry,
     IRecordQueryEngine engine,
+    IRelationFieldEvaluator relationFieldEvaluator,
     IRecordValueValidator validator,
     IReferenceResolver resolver,
     IUnitOfWork uow,
@@ -26,14 +27,14 @@ public sealed class RecordService(
 
         var pageSize = Math.Clamp(query.PageSize, 1, Limits.MaxPageSize);
         var formulaProgram = FormulaProgram.Compile(collectionFields);
-        var formulaIds = collectionFields
-            .Where(f => f.Type == FieldType.Formula)
+        var computedIds = collectionFields
+            .Where(f => f.Type is FieldType.Formula or FieldType.Lookup or FieldType.Rollup)
             .Select(f => f.Id)
             .ToHashSet();
-        var queryUsesFormula = !string.IsNullOrWhiteSpace(query.Search)
-                               || query.Filters.Any(filter => formulaIds.Contains(filter.FieldId))
-                               || Guid.TryParse(query.SortBy, out var sortId) && formulaIds.Contains(sortId);
-        var page = queryUsesFormula
+        var queryUsesComputedField = !string.IsNullOrWhiteSpace(query.Search)
+                                     || query.Filters.Any(filter => computedIds.Contains(filter.FieldId))
+                                     || Guid.TryParse(query.SortBy, out var sortId) && computedIds.Contains(sortId);
+        var page = queryUsesComputedField
             ? null
             : await recordPages.TryGetPageAsync(
                 collectionId, collectionFields, query, query.Page, pageSize, ct);
@@ -42,6 +43,7 @@ public sealed class RecordService(
             var pageRows = page.Items
                 .Select(r => new RecordRow(r, RecordData.Parse(r.Data)))
                 .ToList();
+            await relationFieldEvaluator.ApplyAsync(userId, collectionFields, pageRows, ct);
             foreach (var row in pageRows)
                 formulaProgram.Apply(row.Values);
             var pageReferences = await ResolveReferencesAsync(userId, pageRows, collectionFields, ct);
@@ -239,6 +241,7 @@ public sealed class RecordService(
         Guid userId, TrackerRecord record, IReadOnlyList<Field> collectionFields, CancellationToken ct)
     {
         var row = new RecordRow(record, RecordData.Parse(record.Data));
+        await relationFieldEvaluator.ApplyAsync(userId, collectionFields, [row], ct);
         FormulaProgram.Compile(collectionFields).Apply(row.Values);
         var references = await ResolveReferencesAsync(userId, new[] { row }, collectionFields, ct);
         return new RecordDetailResult(ToDto(row), references);

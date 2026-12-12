@@ -19,15 +19,15 @@ public sealed class FieldBuilder(IFieldTypeRegistry registry)
             Name = name,
             Description = description,
             Type = input.Type,
-            Required = input.Required && input.Type is not (FieldType.Boolean or FieldType.Formula),
+            Required = input.Required && input.Type is not (FieldType.Boolean or FieldType.Formula or FieldType.Lookup or FieldType.Rollup),
             SortOrder = sortOrder,
             IsTitle = input.IsTitle,
             ShowInList = input.ShowInList,
             CreatedAt = now
         };
 
-        if (input.Type == FieldType.Formula && input.IsTitle)
-            errors.Add("isTitle", "A formula field cannot be the record title.");
+        if (input.Type is (FieldType.Formula or FieldType.Lookup or FieldType.Rollup) && input.IsTitle)
+            errors.Add("isTitle", "A computed field cannot be the record title.");
 
         if (!Enum.IsDefined(input.Type))
         {
@@ -39,7 +39,9 @@ public sealed class FieldBuilder(IFieldTypeRegistry registry)
         field.Config = handler.NormalizeConfig(input.Config, context, errors);
         field.Key = FieldKeys.Generate(name.Length > 0 ? name : "field", siblings.Select(s => s.Key));
 
-        if (input.Aggregation != AggregationType.None && !handler.AggregationsFor(field).Contains(input.Aggregation))
+        var relationComputed = input.Type is FieldType.Lookup or FieldType.Rollup;
+        if (!relationComputed && input.Aggregation != AggregationType.None &&
+            !handler.AggregationsFor(field).Contains(input.Aggregation))
             errors.Add("aggregation", $"{input.Aggregation} is not available for {handler.Label} fields.");
         else
             field.Aggregation = input.Aggregation;

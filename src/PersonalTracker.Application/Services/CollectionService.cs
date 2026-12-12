@@ -11,6 +11,7 @@ public sealed class CollectionService(
     IUserRepository users,
     IFileStorage storage,
     FieldBuilder fieldBuilder,
+    RelationFieldConfigValidator relationFieldConfigValidator,
     IUnitOfWork uow,
     TimeProvider clock) : ICollectionService
 {
@@ -109,6 +110,7 @@ public sealed class CollectionService(
             built.Add(fieldBuilder.Build(collection.Id, inputs[i], i, built, context, errors.Scope($"fields[{i}]."),
                 now));
 
+        await relationFieldConfigValidator.ValidateAndNormalizeAsync(built, errors, ct);
         errors.ThrowIfAny();
         _ = FormulaProgram.Compile(built);
 

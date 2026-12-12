@@ -10,6 +10,7 @@ public sealed class FieldService(
     IRecordRepository records,
     IFieldTypeRegistry registry,
     FieldBuilder fieldBuilder,
+    RelationFieldConfigValidator relationFieldConfigValidator,
     IUnitOfWork uow,
     TimeProvider clock) : IFieldService
 {
@@ -27,6 +28,7 @@ public sealed class FieldService(
         var context = new ConfigContext(collectionId, await collections.GetIdsAsync(userId, ct));
         var sortOrder = siblings.Count == 0 ? 0 : siblings.Max(f => f.SortOrder) + 1;
         var field = fieldBuilder.Build(collectionId, input, sortOrder, siblings, context, errors, clock.GetUtcNow().UtcDateTime);
+        await relationFieldConfigValidator.ValidateAndNormalizeAsync(siblings.Append(field).ToList(), errors, ct);
         errors.ThrowIfAny();
         _ = FormulaProgram.Compile(siblings.Append(field).ToList());
 
@@ -68,6 +70,20 @@ public sealed class FieldService(
                     FormulaResultType = formulaField.Config.FormulaResultType
                 };
             }
+            foreach (var computedField in siblings.Where(s => s.Type is FieldType.Lookup or FieldType.Rollup))
+            {
+                if (!string.Equals(computedField.Config.RelationFieldName, oldName, StringComparison.OrdinalIgnoreCase))
+                    continue;
+                computedField.Config = new FieldConfig
+                {
+                    RelationFieldName = name,
+                    TargetFieldKey = computedField.Config.TargetFieldKey,
+                    RollupAggregation = computedField.Config.RollupAggregation,
+                    TargetFieldType = computedField.Config.TargetFieldType,
+                    ComputedValueKind = computedField.Config.ComputedValueKind,
+                    RelationIsMultiple = computedField.Config.RelationIsMultiple
+                };
+            }
         }
         if (request.Description is not null)
             field.Description = Rules.Optional(request.Description, 300, "description", "Description", errors);
@@ -105,22 +121,27 @@ public sealed class FieldService(
 
         if (request.Aggregation is { } aggregation)
         {
-            if (aggregation != AggregationType.None && !handler.AggregationsFor(field).Contains(aggregation))
+            if (newType is FieldType.Lookup or FieldType.Rollup)
+                field.Aggregation = aggregation;
+            else if (aggregation != AggregationType.None && !handler.AggregationsFor(field).Contains(aggregation))
                 errors.Add("aggregation", $"{aggregation} is not available for {handler.Label} fields.");
             else
                 field.Aggregation = aggregation;
         }
-        else if (field.Aggregation != AggregationType.None && !handler.AggregationsFor(field).Contains(field.Aggregation))
+        else if (newType is not (FieldType.Lookup or FieldType.Rollup) &&
+                 field.Aggregation != AggregationType.None &&
+                 !handler.AggregationsFor(field).Contains(field.Aggregation))
         {
             field.Aggregation = AggregationType.None; // the old aggregation no longer applies to the new type
         }
 
-        if (request.Required is { } required) field.Required = required && newType is not (FieldType.Boolean or FieldType.Formula);
+        if (request.Required is { } required)
+            field.Required = required && newType is not (FieldType.Boolean or FieldType.Formula or FieldType.Lookup or FieldType.Rollup);
         if (request.ShowInList is { } showInList) field.ShowInList = showInList;
         if (request.IsTitle is { } isTitle)
         {
-            if (isTitle && newType == FieldType.Formula)
-                errors.Add("isTitle", "A formula field cannot be the record title.");
+            if (isTitle && newType is (FieldType.Formula or FieldType.Lookup or FieldType.Rollup))
+                errors.Add("isTitle", "A computed field cannot be the record title.");
             else
             {
                 if (isTitle)
@@ -129,6 +150,7 @@ public sealed class FieldService(
             }
         }
 
+        await relationFieldConfigValidator.ValidateAndNormalizeAsync(siblings, errors, ct);
         errors.ThrowIfAny();
         _ = FormulaProgram.Compile(siblings);
 
@@ -149,6 +171,23 @@ public sealed class FieldService(
     {
         var userId = user.Id;
         var field = await fields.GetAsync(fieldId, userId, ct) ?? throw new NotFoundException("Field not found.");
+        var ownedCollectionIds = await collections.GetIdsAsync(userId, ct);
+        var ownedFields = await fields.ListByCollectionsAsync(ownedCollectionIds, ct);
+        var dependentComputedFields = ownedFields
+            .Where(candidate => candidate.Type is FieldType.Lookup or FieldType.Rollup)
+            .Where(computed =>
+            {
+                var relation = ownedFields.FirstOrDefault(candidate =>
+                    candidate.CollectionId == computed.CollectionId &&
+                    candidate.Type is FieldType.Reference or FieldType.MultiReference &&
+                    string.Equals(candidate.Name, computed.Config.RelationFieldName, StringComparison.OrdinalIgnoreCase));
+                return relation?.Config.TargetCollectionId == field.CollectionId &&
+                       string.Equals(computed.Config.TargetFieldKey, field.Key, StringComparison.Ordinal);
+            })
+            .ToList();
+        if (dependentComputedFields.Count > 0)
+            throw new ConflictException(
+                $"This field is used by computed fields ({string.Join(", ", dependentComputedFields.Select(f => f.Name))}). Remove those fields first.");
 
         // Strip the field's values from every record so no orphaned data is left behind.
         var collectionRecords = await records.ListByCollectionAsync(field.CollectionId, userId, track: true, ct);
@@ -164,6 +203,9 @@ public sealed class FieldService(
             .Where(f => f.Id != field.Id)
             .OrderBy(f => f.SortOrder)
             .ToList();
+        var relationErrors = new ErrorBag();
+        await relationFieldConfigValidator.ValidateAndNormalizeAsync(remaining, relationErrors, ct);
+        relationErrors.ThrowIfAny();
         _ = FormulaProgram.Compile(remaining);
         for (var i = 0; i < remaining.Count; i++) remaining[i].SortOrder = i;
 

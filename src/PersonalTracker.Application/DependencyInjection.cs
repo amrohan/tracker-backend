@@ -24,11 +24,15 @@ public static class DependencyInjection
         services.AddSingleton<IFieldTypeHandler>(new SelectFieldHandler(multiple: true));
         services.AddSingleton<IFieldTypeHandler>(new ReferenceFieldHandler(multiple: false));
         services.AddSingleton<IFieldTypeHandler>(new ReferenceFieldHandler(multiple: true));
+        services.AddSingleton<IFieldTypeHandler>(new RelationComputedFieldHandler(isRollup: false));
+        services.AddSingleton<IFieldTypeHandler>(new RelationComputedFieldHandler(isRollup: true));
         services.AddSingleton<IFieldTypeRegistry, FieldTypeRegistry>();
 
         services.AddScoped<FieldBuilder>();
+        services.AddScoped<RelationFieldConfigValidator>();
         services.AddScoped<IReferenceResolver, ReferenceResolver>();
         services.AddScoped<IRecordValueValidator, RecordValueValidator>();
+        services.AddScoped<IRelationFieldEvaluator, RelationFieldEvaluator>();
         services.AddScoped<IRecordQueryEngine, RecordQueryEngine>();
 
         services.AddSingleton<IPasswordResetEmailTemplate, PasswordResetEmailTemplate>();

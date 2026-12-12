@@ -108,4 +108,101 @@ public sealed class FormulaIntegrationTests
             $"/api/records/{detail.Record.Id}", JsonDefaults.Options);
         Assert.Equal(24m, renamedRecord!.Record.Values["total"].GetDecimal());
     }
+
+    [Fact]
+    public async Task Lookup_and_rollup_values_are_computed_read_only_and_block_target_field_deletion()
+    {
+        await using var factory = new TestAppFactory();
+        using var client = factory.CreateClient();
+        var register = await client.PostAsJsonAsync("/api/auth/register", new RegisterRequest(
+            $"relations-{Guid.NewGuid():N}@example.com", "StrongPass123!", "Relation User"), JsonDefaults.Options);
+        register.EnsureSuccessStatusCode();
+        var auth = await register.Content.ReadFromJsonAsync<AuthResponse>(JsonDefaults.Options);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", auth!.AccessToken);
+
+        var targetResponse = await client.PostAsJsonAsync("/api/collections", new CreateCollectionRequest(
+            "Payments", null, "💸", null,
+            [
+                new FieldInput("Amount", FieldType.Number, false, new FieldConfig(), AggregationType.None, false, true, null)
+            ]), JsonDefaults.Options);
+        targetResponse.EnsureSuccessStatusCode();
+        var target = await targetResponse.Content.ReadFromJsonAsync<CollectionDetailDto>(JsonDefaults.Options);
+        var amount = Assert.Single(target!.Fields);
+        var targetRecordResponse = await client.PostAsJsonAsync($"/api/collections/{target.Id}/records",
+            new SaveRecordRequest(new Dictionary<string, JsonElement>
+            {
+                [amount.Key] = JsonSerializer.SerializeToElement(12m)
+            }, null), JsonDefaults.Options);
+        targetRecordResponse.EnsureSuccessStatusCode();
+        var targetRecord = await targetRecordResponse.Content.ReadFromJsonAsync<RecordDetailResult>(JsonDefaults.Options);
+
+        var sourceResponse = await client.PostAsJsonAsync("/api/collections", new CreateCollectionRequest(
+            "Invoices", null, "🧾", null,
+            [
+                new FieldInput("Payment", FieldType.Reference, false, new FieldConfig { TargetCollectionId = target!.Id },
+                    AggregationType.None, false, true, null),
+                new FieldInput("Paid amount", FieldType.Lookup, false, new FieldConfig
+                {
+                    RelationFieldName = "Payment",
+                    TargetFieldKey = amount.Key
+                }, AggregationType.Sum, false, true, null),
+                new FieldInput("Total paid", FieldType.Rollup, false, new FieldConfig
+                {
+                    RelationFieldName = "Payment",
+                    TargetFieldKey = amount.Key,
+                    RollupAggregation = AggregationType.Sum
+                }, AggregationType.None, false, true, null),
+                new FieldInput("Payment count", FieldType.Rollup, false, new FieldConfig
+                {
+                    RelationFieldName = "Payment",
+                    TargetFieldKey = amount.Key,
+                    RollupAggregation = AggregationType.Count
+                }, AggregationType.None, false, true, null),
+                new FieldInput("Payments", FieldType.MultiReference, false,
+                    new FieldConfig { TargetCollectionId = target.Id },
+                    AggregationType.None, false, true, null),
+                new FieldInput("Payment amounts", FieldType.Lookup, false, new FieldConfig
+                {
+                    RelationFieldName = "Payments",
+                    TargetFieldKey = amount.Key
+                }, AggregationType.None, false, true, null)
+            ]), JsonDefaults.Options);
+        sourceResponse.EnsureSuccessStatusCode();
+        var source = await sourceResponse.Content.ReadFromJsonAsync<CollectionDetailDto>(JsonDefaults.Options);
+        var sourceFields = source!.Fields.ToDictionary(field => field.Name);
+
+        var recordResponse = await client.PostAsJsonAsync($"/api/collections/{source.Id}/records",
+            new SaveRecordRequest(new Dictionary<string, JsonElement>
+            {
+                [sourceFields["Payment"].Key] = JsonSerializer.SerializeToElement(targetRecord!.Record.Id),
+                [sourceFields["Payments"].Key] = JsonSerializer.SerializeToElement(new[] { targetRecord.Record.Id })
+            }, null), JsonDefaults.Options);
+        recordResponse.EnsureSuccessStatusCode();
+        var record = await recordResponse.Content.ReadFromJsonAsync<RecordDetailResult>(JsonDefaults.Options);
+        Assert.Equal(12m, record!.Record.Values[sourceFields["Paid amount"].Key].GetDecimal());
+        Assert.Equal(12m, record.Record.Values[sourceFields["Total paid"].Key].GetDecimal());
+        Assert.Equal(1, record.Record.Values[sourceFields["Payment count"].Key].GetInt32());
+        var lookupAmounts = record.Record.Values[sourceFields["Payment amounts"].Key];
+        Assert.Equal(JsonValueKind.Array, lookupAmounts.ValueKind);
+        Assert.Single(lookupAmounts.EnumerateArray());
+
+        var filters = Uri.EscapeDataString(JsonSerializer.Serialize(new[]
+        {
+            new { fieldId = sourceFields["Paid amount"].Id, @operator = "greaterThan", value = 11 }
+        }));
+        var filtered = await client.GetFromJsonAsync<RecordListResult>(
+            $"/api/collections/{source.Id}/records?filters={filters}", JsonDefaults.Options);
+        Assert.Equal(1, filtered!.Total);
+
+        var forged = await client.PatchAsJsonAsync($"/api/records/{record.Record.Id}",
+            new SaveRecordRequest(new Dictionary<string, JsonElement>
+            {
+                [sourceFields["Payment"].Key] = JsonSerializer.SerializeToElement(targetRecord.Record.Id),
+                [sourceFields["Paid amount"].Key] = JsonSerializer.SerializeToElement(999m)
+            }, record.Record.Version), JsonDefaults.Options);
+        Assert.Equal(HttpStatusCode.BadRequest, forged.StatusCode);
+
+        var deleteTargetField = await client.DeleteAsync($"/api/fields/{amount.Id}");
+        Assert.Equal(HttpStatusCode.Conflict, deleteTargetField.StatusCode);
+    }
 }

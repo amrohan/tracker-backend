@@ -15,6 +15,7 @@ public sealed class ShareLinkService(
     IRecordRepository records,
     IFieldTypeRegistry registry,
     IReferenceResolver resolver,
+    IRelationFieldEvaluator relationFieldEvaluator,
     ICurrentUser currentUser,
     IUnitOfWork uow,
     IUserRepository users) : IShareLinkService
@@ -129,20 +130,17 @@ public sealed class ShareLinkService(
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .ToList();
-        var items = pageRecords.Select(r =>
-        {
-            var values = RecordData.Parse(r.Data);
-            formulaProgram.Apply(values);
-            return new PublicRecordDto(r.Id, DeserializeValues(values), r.CreatedAt, r.UpdatedAt);
-        }).ToList();
+        var pageRows = pageRecords.Select(record =>
+            new RecordRow(record, RecordData.Parse(record.Data))).ToList();
+        await relationFieldEvaluator.ApplyAsync(link.OwnerId, collectionFields, pageRows, ct);
+        foreach (var row in pageRows) formulaProgram.Apply(row.Values);
+        var items = pageRows.Select(row => new PublicRecordDto(
+            row.Entity.Id, DeserializeValues(row.Values), row.Entity.CreatedAt, row.Entity.UpdatedAt)).ToList();
         var referenceFields = collectionFields
             .Where(f => registry.Get(f.Type).IsReference)
             .ToList();
-        var referenceIds = pageRecords
-            .SelectMany(r =>
-                ReferenceIds.From(
-                    new RecordRow(r, RecordData.Parse(r.Data)),
-                    referenceFields))
+        var referenceIds = pageRows
+            .SelectMany(row => ReferenceIds.From(row, referenceFields))
             .Distinct()
             .ToList();
         var references = await resolver.ResolveAsync(link.OwnerId, referenceIds, ct);
@@ -169,6 +167,7 @@ public sealed class ShareLinkService(
             .Where(f => registry.Get(f.Type).IsReference)
             .ToList();
         var row = new RecordRow(record, RecordData.Parse(record.Data));
+        await relationFieldEvaluator.ApplyAsync(link.OwnerId, recordFields, [row], ct);
         formulaProgram.Apply(row.Values);
         var references = await resolver.ResolveAsync(
             link.OwnerId,

@@ -21,10 +21,10 @@ public sealed class RecordValueValidator(IFieldTypeRegistry registry, IRecordRep
         {
             var handler = registry.Get(field.Type);
 
-            if (field.Type == FieldType.Formula)
+            if (field.Type is FieldType.Formula or FieldType.Lookup or FieldType.Rollup)
             {
                 if (values.ContainsKey(field.Key) && !JsonValues.IsEmpty(values[field.Key]))
-                    errors.Add(field.Key, "Formula fields are read-only.");
+                    errors.Add(field.Key, "Computed fields are read-only.");
                 continue;
             }
 

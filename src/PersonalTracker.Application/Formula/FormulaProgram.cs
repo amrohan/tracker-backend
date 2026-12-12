@@ -523,6 +523,15 @@ public sealed class FormulaProgram
         FieldType.Date => FormulaResultType.Date,
         FieldType.DateTime => FormulaResultType.DateTime,
         FieldType.Formula => field.Config.FormulaResultType,
+        FieldType.Lookup or FieldType.Rollup => field.Config.ComputedValueKind switch
+        {
+            ValueKind.Text or ValueKind.Choice => FormulaResultType.Text,
+            ValueKind.Number => FormulaResultType.Number,
+            ValueKind.Boolean => FormulaResultType.Boolean,
+            ValueKind.Date => FormulaResultType.Date,
+            ValueKind.DateTime => FormulaResultType.DateTime,
+            _ => null
+        },
         _ => null
     };
 
