@@ -3,8 +3,10 @@ namespace PersonalTracker.Domain.Enums;
 public enum FieldType
 {
     Text, LongText, RichText, Number, Currency, Date, DateTime, Boolean,
-    Select, MultiSelect, Rating, Reference, MultiReference, Url
+    Select, MultiSelect, Rating, Reference, MultiReference, Url, Formula
 }
+
+public enum FormulaResultType { Number, Text, Boolean, Date, DateTime }
 
 public enum AggregationType { None, Count, Sum, Average, Min, Max }
 

@@ -1,4 +1,5 @@
 using System.Text;
+using PersonalTracker.Application.Formula;
 
 namespace PersonalTracker.Application.Querying;
 
@@ -23,7 +24,10 @@ public sealed class RecordQueryEngine(IFieldTypeRegistry registry, IReferenceRes
         if (query.Filters.Count > Limits.MaxFilters)
             throw FilterEvaluator.Invalid($"You can use at most {Limits.MaxFilters} filters at once.");
 
+        var formulaProgram = FormulaProgram.Compile(fields);
         var rows = records.Select(r => new RecordRow(r, RecordData.Parse(r.Data))).ToList();
+        foreach (var row in rows)
+            formulaProgram.Apply(row.Values);
         var fieldsById = fields.ToDictionary(f => f.Id);
 
         // 1) field filters
@@ -91,7 +95,7 @@ public sealed class RecordQueryEngine(IFieldTypeRegistry registry, IReferenceRes
             throw new RequestValidationException(new Dictionary<string, string[]>
                 { ["sortBy"] = ["Unknown sort field."] });
 
-        if (!FilterOperators.IsSortable(registry.Get(field.Type).Kind))
+        if (!FilterOperators.IsSortable(registry.Get(field.Type).KindFor(field)))
             throw new RequestValidationException(new Dictionary<string, string[]>
                 { ["sortBy"] = [$"'{field.Name}' cannot be sorted."] });
         return field;
@@ -110,7 +114,7 @@ public sealed class RecordQueryEngine(IFieldTypeRegistry registry, IReferenceRes
         foreach (var field in fields)
         {
             var handler = registry.Get(field.Type);
-            if (!handler.IsSearchable || row.Get(field.Key) is not { } value) continue;
+            if (!handler.IsSearchableFor(field) || row.Get(field.Key) is not { } value) continue;
 
             if (handler.IsReference)
             {
@@ -137,7 +141,7 @@ public sealed class RecordQueryEngine(IFieldTypeRegistry registry, IReferenceRes
     {
         if (row.Get(field.Key) is not { } v) return null;
 
-        switch (handler.Kind)
+        switch (handler.KindFor(field))
         {
             case ValueKind.Text:
                 return RichTextContent.ToPlainTextOrString(v);

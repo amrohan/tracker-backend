@@ -6,14 +6,15 @@ public static class FilterEvaluator
     public static Func<RecordRow, bool> Compile(Field field, IFieldTypeHandler handler, RecordFilter filter)
     {
         var op = filter.Operator;
-        if (!FilterOperators.For(handler.Kind).Contains(op))
+        var kind = handler.KindFor(field);
+        if (!FilterOperators.For(kind).Contains(op))
             throw Invalid($"The operator '{op}' cannot be used with the field '{field.Name}'.");
 
         var key = field.Key;
         if (op == FilterOperator.IsEmpty) return r => r.Get(key) is null;
         if (op == FilterOperator.IsNotEmpty) return r => r.Get(key) is not null;
 
-        switch (handler.Kind)
+        switch (kind)
         {
             case ValueKind.Text: return CompileText(field, op, filter);
             case ValueKind.Number: return CompileNumber(field, op, filter);

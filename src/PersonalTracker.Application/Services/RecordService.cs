@@ -1,4 +1,5 @@
 using System.Text;
+using PersonalTracker.Application.Formula;
 
 namespace PersonalTracker.Application.Services;
 
@@ -7,6 +8,7 @@ public sealed class RecordService(
     ICollectionRepository collections,
     IFieldRepository fields,
     IRecordRepository records,
+    IRecordPageRepository recordPages,
     ICollaboratorRepository collaborators,
     IFieldTypeRegistry registry,
     IRecordQueryEngine engine,
@@ -21,16 +23,41 @@ public sealed class RecordService(
     {
         var userId = user.Id;
         var (_, collectionFields) = await LoadCollectionAsync(collectionId, ct);
+
+        var pageSize = Math.Clamp(query.PageSize, 1, Limits.MaxPageSize);
+        var formulaProgram = FormulaProgram.Compile(collectionFields);
+        var formulaIds = collectionFields
+            .Where(f => f.Type == FieldType.Formula)
+            .Select(f => f.Id)
+            .ToHashSet();
+        var queryUsesFormula = !string.IsNullOrWhiteSpace(query.Search)
+                               || query.Filters.Any(filter => formulaIds.Contains(filter.FieldId))
+                               || Guid.TryParse(query.SortBy, out var sortId) && formulaIds.Contains(sortId);
+        var page = queryUsesFormula
+            ? null
+            : await recordPages.TryGetPageAsync(
+                collectionId, collectionFields, query, query.Page, pageSize, ct);
+        if (page is not null)
+        {
+            var pageRows = page.Items
+                .Select(r => new RecordRow(r, RecordData.Parse(r.Data)))
+                .ToList();
+            foreach (var row in pageRows)
+                formulaProgram.Apply(row.Values);
+            var pageReferences = await ResolveReferencesAsync(userId, pageRows, collectionFields, ct);
+            return new RecordListResult(
+                pageRows.Select(ToDto).ToList(), page.Total, page.Page, page.PageSize, pageReferences);
+        }
+
         var all = await records.ListByCollectionAsync(collectionId, userId, track: false, ct);
         var rows = await engine.ExecuteAsync(userId, collectionFields, all, query, ct);
 
-        var pageSize = Math.Clamp(query.PageSize, 1, Limits.MaxPageSize);
         var lastPage = Math.Max(1, (int)Math.Ceiling(rows.Count / (double)pageSize));
-        var page = Math.Clamp(query.Page, 1, lastPage);   // a page past the end returns the last page instead of nothing
-        var items = rows.Skip((page - 1) * pageSize).Take(pageSize).ToList();
+        var currentPage = Math.Clamp(query.Page, 1, lastPage);   // a page past the end returns the last page instead of nothing
+        var items = rows.Skip((currentPage - 1) * pageSize).Take(pageSize).ToList();
 
         var references = await ResolveReferencesAsync(userId, items, collectionFields, ct);
-        return new RecordListResult(items.Select(ToDto).ToList(), rows.Count, page, pageSize, references);
+        return new RecordListResult(items.Select(ToDto).ToList(), rows.Count, currentPage, pageSize, references);
     }
 
     public async Task<SummaryReportDto> SummarizeAsync(Guid collectionId, RecordQuery query, CancellationToken ct)
@@ -77,7 +104,7 @@ public sealed class RecordService(
             var cells = ordered.Select(field =>
             {
                 var handler = registry.Get(field.Type);
-                if (handler.Kind == ValueKind.Boolean)
+                if (handler.KindFor(field) == ValueKind.Boolean)
                     return CsvCell(row.Get(field.Key) is { ValueKind: JsonValueKind.True } ? "Yes" : "No", false);
                 if (row.Get(field.Key) is not { } value) return string.Empty;
 
@@ -88,10 +115,10 @@ public sealed class RecordService(
                         .Where(l => l.Length > 0);
                     return CsvCell(string.Join("; ", labels), guardFormula: true);
                 }
-                if (handler.Kind == ValueKind.MultiChoice)
+                if (handler.KindFor(field) == ValueKind.MultiChoice)
                     return CsvCell(string.Join("; ", JsonValues.Strings(value)), guardFormula: true);
 
-                var isText = handler.Kind is ValueKind.Text or ValueKind.Choice;
+                var isText = handler.KindFor(field) is ValueKind.Text or ValueKind.Choice;
                 return CsvCell(handler.ToDisplayText(value, field) ?? string.Empty, guardFormula: isText);
             });
             sb.AppendLine(string.Join(",", cells));
@@ -212,6 +239,7 @@ public sealed class RecordService(
         Guid userId, TrackerRecord record, IReadOnlyList<Field> collectionFields, CancellationToken ct)
     {
         var row = new RecordRow(record, RecordData.Parse(record.Data));
+        FormulaProgram.Compile(collectionFields).Apply(row.Values);
         var references = await ResolveReferencesAsync(userId, new[] { row }, collectionFields, ct);
         return new RecordDetailResult(ToDto(row), references);
     }

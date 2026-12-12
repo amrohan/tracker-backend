@@ -26,6 +26,7 @@ public static class DependencyInjection
         services.AddScoped<ICollectionRepository, CollectionRepository>();
         services.AddScoped<IFieldRepository, FieldRepository>();
         services.AddScoped<IRecordRepository, RecordRepository>();
+        services.AddScoped<IRecordPageRepository, RecordPageRepository>();
         services.AddScoped<ISavedFilterRepository, SavedFilterRepository>();
         services.AddScoped<IShareLinkRepository, ShareLinkRepository>();
         services.AddScoped<ICollaboratorRepository, CollaboratorRepository>();

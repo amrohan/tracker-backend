@@ -4,7 +4,7 @@ namespace PersonalTracker.Application.Querying;
 public sealed class RecordRow(TrackerRecord entity, Dictionary<string, JsonElement> values)
 {
     public TrackerRecord Entity { get; } = entity;
-    public IReadOnlyDictionary<string, JsonElement> Values { get; } = values;
+    public Dictionary<string, JsonElement> Values { get; } = values;
 
     /// <summary>The value for a field key, or null when absent/empty.</summary>
     public JsonElement? Get(string key)

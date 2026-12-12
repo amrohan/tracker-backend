@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using PersonalTracker.Application.Abstractions;
 using PersonalTracker.Application.Contracts;
+using PersonalTracker.Application.Formula;
 using PersonalTracker.Domain.Entities;
 using PersonalTracker.Domain.Exceptions;
 
@@ -121,19 +122,19 @@ public sealed class ShareLinkService(
         // Fetch all records for the owner's collection, no user-scoped filter needed here
         var all = await records.ListByCollectionAsync(link.CollectionId, link.OwnerId, track: false, ct);
         var collectionFields = await fields.ListByCollectionAsync(link.CollectionId, track: false, ct);
+        var formulaProgram = FormulaProgram.Compile(collectionFields);
         var total = all.Count;
         var pageRecords = all
             .OrderByDescending(r => r.CreatedAt)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .ToList();
-        var items = pageRecords
-            .Select(r => new PublicRecordDto(
-                r.Id,
-                DeserializeValues(r.Data),
-                r.CreatedAt,
-                r.UpdatedAt))
-            .ToList();
+        var items = pageRecords.Select(r =>
+        {
+            var values = RecordData.Parse(r.Data);
+            formulaProgram.Apply(values);
+            return new PublicRecordDto(r.Id, DeserializeValues(values), r.CreatedAt, r.UpdatedAt);
+        }).ToList();
         var referenceFields = collectionFields
             .Where(f => registry.Get(f.Type).IsReference)
             .ToList();
@@ -163,17 +164,19 @@ public sealed class ShareLinkService(
         var collection = await ToPublicCollectionAsync(link, ct);
         var recordFields = await fields.ListByCollectionAsync(
             link.CollectionId, track: false, ct);
+        var formulaProgram = FormulaProgram.Compile(recordFields);
         var referenceFields = recordFields
             .Where(f => registry.Get(f.Type).IsReference)
             .ToList();
         var row = new RecordRow(record, RecordData.Parse(record.Data));
+        formulaProgram.Apply(row.Values);
         var references = await resolver.ResolveAsync(
             link.OwnerId,
             ReferenceIds.From(row, referenceFields),
             ct);
         var publicRecord = new PublicRecordDto(
             record.Id,
-            DeserializeValues(record.Data),
+            DeserializeValues(row.Values),
             record.CreatedAt,
             record.UpdatedAt);
 
@@ -252,15 +255,9 @@ public sealed class ShareLinkService(
             .Replace('+', '-').Replace('/', '_').TrimEnd('=');
     }
 
-    private static IReadOnlyDictionary<string, object?> DeserializeValues(System.Text.Json.JsonDocument doc)
-    {
-        var dict = new Dictionary<string, object?>();
-        foreach (var prop in doc.RootElement.EnumerateObject())
-        {
-            dict[prop.Name] = ToObject(prop.Value);
-        }
-        return dict;
-    }
+    private static IReadOnlyDictionary<string, object?> DeserializeValues(
+        IReadOnlyDictionary<string, JsonElement> values) =>
+        values.ToDictionary(item => item.Key, item => ToObject(item.Value));
 
     private static object? ToObject(JsonElement value) =>
         value.ValueKind switch

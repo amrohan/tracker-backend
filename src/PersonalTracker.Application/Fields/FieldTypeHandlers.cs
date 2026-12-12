@@ -9,10 +9,13 @@ public abstract class FieldTypeHandlerBase : IFieldTypeHandler
     public abstract FieldType Type { get; }
     public abstract string Label { get; }
     public abstract ValueKind Kind { get; }
+    public virtual ValueKind KindFor(Field field) => Kind;
 
     public virtual bool IsReference => false;
     public virtual bool IsSearchable => Kind is not (ValueKind.Boolean or ValueKind.DateTime);
+    public virtual bool IsSearchableFor(Field field) => IsSearchable;
     public virtual IReadOnlyList<AggregationType> Aggregations => CountOnly;
+    public virtual IReadOnlyList<AggregationType> AggregationsFor(Field field) => Aggregations;
 
     public virtual FieldConfig NormalizeConfig(FieldConfig? input, ConfigContext context, ErrorBag errors) => new();
 
@@ -116,6 +119,57 @@ public sealed class UrlFieldHandler : FieldTypeHandlerBase
             return null;
         }
         return s;
+    }
+}
+
+public sealed class FormulaFieldHandler : FieldTypeHandlerBase
+{
+    private static readonly AggregationType[] Numeric =
+        [AggregationType.Count, AggregationType.Sum, AggregationType.Average, AggregationType.Min, AggregationType.Max];
+    private static readonly AggregationType[] CountOnly = [AggregationType.Count];
+
+    public override FieldType Type => FieldType.Formula;
+    public override string Label => "Formula";
+    public override ValueKind Kind => ValueKind.Number;
+    public override IReadOnlyList<AggregationType> Aggregations => Numeric;
+
+    public override ValueKind KindFor(Field field) => field.Config.FormulaResultType switch
+    {
+        FormulaResultType.Text => ValueKind.Text,
+        FormulaResultType.Boolean => ValueKind.Boolean,
+        FormulaResultType.Date => ValueKind.Date,
+        FormulaResultType.DateTime => ValueKind.DateTime,
+        _ => ValueKind.Number
+    };
+
+    public override bool IsSearchableFor(Field field) =>
+        KindFor(field) is ValueKind.Text or ValueKind.Number or ValueKind.Date;
+
+    public override IReadOnlyList<AggregationType> AggregationsFor(Field field) =>
+        KindFor(field) == ValueKind.Number ? Numeric : CountOnly;
+
+    public override FieldConfig NormalizeConfig(FieldConfig? input, ConfigContext context, ErrorBag errors)
+    {
+        var formula = input?.Formula?.Trim();
+        if (string.IsNullOrEmpty(formula))
+            errors.Add("config.formula", "Enter a formula.");
+        else if (formula.Length > 2000)
+            errors.Add("config.formula", "A formula can be at most 2,000 characters.");
+
+        var resultType = input?.FormulaResultType ?? FormulaResultType.Number;
+        if (!Enum.IsDefined(resultType))
+        {
+            errors.Add("config.formulaResultType", "Choose a valid formula result type.");
+            resultType = FormulaResultType.Number;
+        }
+
+        return new FieldConfig { Formula = formula, FormulaResultType = resultType };
+    }
+
+    public override object? NormalizeValue(JsonElement value, Field field, JsonElement? existing, out string? error)
+    {
+        error = "Formula fields are read-only.";
+        return null;
     }
 }
 

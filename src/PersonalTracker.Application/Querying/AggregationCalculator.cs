@@ -9,10 +9,10 @@ public static class AggregationCalculator
         foreach (var field in fields.Where(f => f.Aggregation != AggregationType.None).OrderBy(f => f.SortOrder))
         {
             var handler = registry.Get(field.Type);
-            if (!handler.Aggregations.Contains(field.Aggregation)) continue;
+            if (!handler.AggregationsFor(field).Contains(field.Aggregation)) continue;
             metrics.Add(new SummaryMetricDto(
                 field.Id, field.Name, field.Type, field.Aggregation, field.Config.Currency,
-                Calculate(field, handler.Kind, rows)));
+                Calculate(field, handler.KindFor(field), rows)));
         }
         return metrics;
     }

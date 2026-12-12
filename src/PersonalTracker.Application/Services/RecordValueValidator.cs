@@ -21,6 +21,13 @@ public sealed class RecordValueValidator(IFieldTypeRegistry registry, IRecordRep
         {
             var handler = registry.Get(field.Type);
 
+            if (field.Type == FieldType.Formula)
+            {
+                if (values.ContainsKey(field.Key) && !JsonValues.IsEmpty(values[field.Key]))
+                    errors.Add(field.Key, "Formula fields are read-only.");
+                continue;
+            }
+
             if (!values.TryGetValue(field.Key, out var raw) || JsonValues.IsEmpty(raw))
             {
                 if (field.Required) errors.Add(field.Key, $"{field.Name} is required.");

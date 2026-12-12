@@ -11,9 +11,12 @@ public interface IFieldTypeHandler
     FieldType Type { get; }
     string Label { get; }
     ValueKind Kind { get; }
+    ValueKind KindFor(Field field) => Kind;
     bool IsReference { get; }
     bool IsSearchable { get; }
+    bool IsSearchableFor(Field field) => IsSearchable;
     IReadOnlyList<AggregationType> Aggregations { get; }
+    IReadOnlyList<AggregationType> AggregationsFor(Field field) => Aggregations;
 
     /// <summary>Validates and normalises the type-specific config. Errors are added under "config.*".</summary>
     FieldConfig NormalizeConfig(FieldConfig? input, ConfigContext context, ErrorBag errors);

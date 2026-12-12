@@ -1,4 +1,5 @@
 using System.Text.Json;
+using PersonalTracker.Domain.Enums;
 
 namespace PersonalTracker.Domain.ValueObjects;
 
@@ -12,4 +13,6 @@ public sealed class FieldConfig
     public decimal? Max { get; set; }
     public string? Placeholder { get; set; }
     public JsonElement? DefaultValue { get; set; }
+    public string? Formula { get; set; }
+    public FormulaResultType? FormulaResultType { get; set; }
 }

@@ -1,3 +1,6 @@
+using PersonalTracker.Application.Formula;
+using System.Text.RegularExpressions;
+
 namespace PersonalTracker.Application.Services;
 
 public sealed class FieldService(
@@ -25,6 +28,7 @@ public sealed class FieldService(
         var sortOrder = siblings.Count == 0 ? 0 : siblings.Max(f => f.SortOrder) + 1;
         var field = fieldBuilder.Build(collectionId, input, sortOrder, siblings, context, errors, clock.GetUtcNow().UtcDateTime);
         errors.ThrowIfAny();
+        _ = FormulaProgram.Compile(siblings.Append(field).ToList());
 
         if (field.IsTitle)
             foreach (var sibling in siblings) sibling.IsTitle = false;
@@ -46,7 +50,24 @@ public sealed class FieldService(
             var name = Rules.Required(request.Name, 80, "name", "Field name", errors);
             if (name.Length > 0 && siblings.Any(s => s.Id != field.Id && string.Equals(s.Name, name, StringComparison.OrdinalIgnoreCase)))
                 errors.Add("name", $"A field named '{name}' already exists.");
+            var oldName = field.Name;
             field.Name = name; // the immutable Key is untouched, so stored values stay attached
+            foreach (var formulaField in siblings.Where(s => s.Type == FieldType.Formula))
+            {
+                var formula = formulaField.Config.Formula;
+                if (formula is null) continue;
+                var renamedFormula = Regex.Replace(
+                    formula,
+                    "\\{\\s*" + Regex.Escape(oldName) + "\\s*\\}",
+                    _ => $"{{{name}}}",
+                    RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+                if (renamedFormula == formula) continue;
+                formulaField.Config = new FieldConfig
+                {
+                    Formula = renamedFormula,
+                    FormulaResultType = formulaField.Config.FormulaResultType
+                };
+            }
         }
         if (request.Description is not null)
             field.Description = Rules.Optional(request.Description, 300, "description", "Description", errors);
@@ -84,26 +105,32 @@ public sealed class FieldService(
 
         if (request.Aggregation is { } aggregation)
         {
-            if (aggregation != AggregationType.None && !handler.Aggregations.Contains(aggregation))
+            if (aggregation != AggregationType.None && !handler.AggregationsFor(field).Contains(aggregation))
                 errors.Add("aggregation", $"{aggregation} is not available for {handler.Label} fields.");
             else
                 field.Aggregation = aggregation;
         }
-        else if (field.Aggregation != AggregationType.None && !handler.Aggregations.Contains(field.Aggregation))
+        else if (field.Aggregation != AggregationType.None && !handler.AggregationsFor(field).Contains(field.Aggregation))
         {
             field.Aggregation = AggregationType.None; // the old aggregation no longer applies to the new type
         }
 
-        if (request.Required is { } required) field.Required = required && newType != FieldType.Boolean;
+        if (request.Required is { } required) field.Required = required && newType is not (FieldType.Boolean or FieldType.Formula);
         if (request.ShowInList is { } showInList) field.ShowInList = showInList;
         if (request.IsTitle is { } isTitle)
         {
-            if (isTitle)
-                foreach (var sibling in siblings.Where(s => s.Id != field.Id)) sibling.IsTitle = false;
-            field.IsTitle = isTitle;
+            if (isTitle && newType == FieldType.Formula)
+                errors.Add("isTitle", "A formula field cannot be the record title.");
+            else
+            {
+                if (isTitle)
+                    foreach (var sibling in siblings.Where(s => s.Id != field.Id)) sibling.IsTitle = false;
+                field.IsTitle = isTitle;
+            }
         }
 
         errors.ThrowIfAny();
+        _ = FormulaProgram.Compile(siblings);
 
         if (conversions is not null)
             foreach (var (record, doc) in conversions)
@@ -137,6 +164,7 @@ public sealed class FieldService(
             .Where(f => f.Id != field.Id)
             .OrderBy(f => f.SortOrder)
             .ToList();
+        _ = FormulaProgram.Compile(remaining);
         for (var i = 0; i < remaining.Count; i++) remaining[i].SortOrder = i;
 
         fields.Remove(field);

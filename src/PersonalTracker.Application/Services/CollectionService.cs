@@ -1,3 +1,5 @@
+using PersonalTracker.Application.Formula;
+
 namespace PersonalTracker.Application.Services;
 
 public sealed class CollectionService(
@@ -108,6 +110,7 @@ public sealed class CollectionService(
                 now));
 
         errors.ThrowIfAny();
+        _ = FormulaProgram.Compile(built);
 
         foreach (var field in built) collection.Fields.Add(field);
         await collections.AddAsync(collection, ct);

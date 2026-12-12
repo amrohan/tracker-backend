@@ -58,6 +58,13 @@ public interface IRecordRepository
     void Remove(TrackerRecord record);
 }
 
+public interface IRecordPageRepository
+{
+    Task<RecordPage?> TryGetPageAsync(
+        Guid collectionId, IReadOnlyList<Field> fields, RecordQuery query,
+        int page, int pageSize, CancellationToken ct);
+}
+
 public interface ISavedFilterRepository
 {
     Task<List<SavedFilter>> ListAsync(Guid collectionId, Guid userId, CancellationToken ct);
