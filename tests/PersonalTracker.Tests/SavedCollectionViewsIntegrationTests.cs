@@ -60,6 +60,8 @@ public sealed class SavedCollectionViewsIntegrationTests
                 new FieldInput("Due date", FieldType.Date, false, new FieldConfig(),
                     AggregationType.None, false, true, null),
                 new FieldInput("Completed", FieldType.Boolean, false, new FieldConfig(),
+                    AggregationType.None, false, true, null),
+                new FieldInput("Cover URL", FieldType.Url, false, new FieldConfig(),
                     AggregationType.None, false, true, null)
             ]), JsonDefaults.Options);
         collectionResponse.EnsureSuccessStatusCode();
@@ -67,6 +69,7 @@ public sealed class SavedCollectionViewsIntegrationTests
         var status = Assert.Single(collection!.Fields, field => field.Name == "Status");
         var dueDate = Assert.Single(collection.Fields, field => field.Name == "Due date");
         var completed = Assert.Single(collection.Fields, field => field.Name == "Completed");
+        var coverUrl = Assert.Single(collection.Fields, field => field.Name == "Cover URL");
 
         var calendarConfig = JsonSerializer.Serialize(new
         {
@@ -80,6 +83,22 @@ public sealed class SavedCollectionViewsIntegrationTests
             new SavedCollectionViewRequest("Due dates", "calendar", calendarConfig),
             JsonDefaults.Options);
         Assert.Equal(HttpStatusCode.Created, calendar.StatusCode);
+
+        var galleryConfig = JsonSerializer.Serialize(new { galleryCoverFieldId = coverUrl.Id });
+        var gallery = await client.PostAsJsonAsync(
+            $"/api/collections/{collection.Id}/saved-views",
+            new SavedCollectionViewRequest("People gallery", "gallery", galleryConfig),
+            JsonDefaults.Options);
+        Assert.Equal(HttpStatusCode.Created, gallery.StatusCode);
+
+        var invalidGallery = await client.PostAsJsonAsync(
+            $"/api/collections/{collection.Id}/saved-views",
+            new SavedCollectionViewRequest(
+                "Invalid gallery",
+                "gallery",
+                JsonSerializer.Serialize(new { galleryCoverFieldId = dueDate.Id })),
+            JsonDefaults.Options);
+        Assert.Equal(HttpStatusCode.BadRequest, invalidGallery.StatusCode);
 
         var invalidCalendar = await client.PostAsJsonAsync(
             $"/api/collections/{collection.Id}/saved-views",

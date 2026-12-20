@@ -122,6 +122,7 @@ public sealed class SavedCollectionViewService(
             ValidateFieldId(root, "dateFieldId", collectionFields, errors);
             ValidateFieldId(root, "calendarTitleFieldId", collectionFields, errors);
             ValidateFieldId(root, "calendarHighlightFieldId", collectionFields, errors);
+            ValidateFieldId(root, "galleryCoverFieldId", collectionFields, errors);
             ValidateFieldId(root, "sortBy", collectionFields, errors, allowTimestamp: true);
 
             if (type == "kanban")
@@ -148,6 +149,13 @@ public sealed class SavedCollectionViewService(
                 TryField(root, "calendarHighlightFieldId", collectionFields) is { } highlightField &&
                 registry.Get(highlightField.Type).KindFor(highlightField) is not (ValueKind.Choice or ValueKind.Boolean))
                 errors.Add("configJson", "Choose a single-choice or boolean field for calendar highlighting.");
+
+            if (type == "gallery" &&
+                root.TryGetProperty("galleryCoverFieldId", out var coverFieldId) &&
+                coverFieldId.ValueKind != JsonValueKind.Null &&
+                TryField(root, "galleryCoverFieldId", collectionFields) is { } coverField &&
+                coverField.Type is not FieldType.Url)
+                errors.Add("configJson", "Choose a URL field for gallery card covers.");
 
             if (root.TryGetProperty("calendarFieldIds", out var calendarFields))
             {
