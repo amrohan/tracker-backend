@@ -199,6 +199,24 @@ public sealed class SavedFilterRepository(AppDbContext db) : ISavedFilterReposit
     public void Remove(SavedFilter filter) => db.SavedFilters.Remove(filter);
 }
 
+public sealed class SavedCollectionViewRepository(AppDbContext db) : ISavedCollectionViewRepository
+{
+    public Task<List<SavedCollectionView>> ListAsync(Guid collectionId, Guid userId, CancellationToken ct) =>
+        db.SavedCollectionViews.AsNoTracking()
+            .Where(view => view.CollectionId == collectionId && view.UserId == userId)
+            .OrderBy(view => view.Name)
+            .ToListAsync(ct);
+
+    public Task<SavedCollectionView?> GetAsync(Guid id, Guid collectionId, Guid userId, CancellationToken ct) =>
+        db.SavedCollectionViews.FirstOrDefaultAsync(
+            view => view.Id == id && view.CollectionId == collectionId && view.UserId == userId, ct);
+
+    public async Task AddAsync(SavedCollectionView view, CancellationToken ct) =>
+        await db.SavedCollectionViews.AddAsync(view, ct);
+
+    public void Remove(SavedCollectionView view) => db.SavedCollectionViews.Remove(view);
+}
+
 public sealed class ShareLinkRepository(AppDbContext db) : IShareLinkRepository
 {
     public Task<List<ShareLink>> ListByCollectionAsync(Guid collectionId, Guid ownerId, CancellationToken ct) =>

@@ -32,10 +32,7 @@ public static class ApiExtensions
                 policy =>
                 {
                     policy
-                        .WithOrigins(
-                            "https://trackoo.pages.dev",
-                            "https://tracker.amrohan.in"
-                        )
+                        .WithOrigins("https://trackoo.pages.dev", "https://tracker.amrohan.in")
                         .AllowAnyHeader()
                         .AllowAnyMethod()
                         .AllowCredentials();
@@ -149,6 +146,7 @@ public static class ApiExtensions
         app.MapRecordEndpoints();
         app.MapImportEndpoints();
         app.MapSavedFilterEndpoints();
+        app.MapSavedCollectionViewEndpoints();
         app.MapSharingEndpoints();
 
         // Unknown /api routes are real 404s; every other unknown route is the Angular SPA.

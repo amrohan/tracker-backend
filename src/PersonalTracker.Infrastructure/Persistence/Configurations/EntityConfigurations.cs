@@ -147,6 +147,23 @@ public sealed class SavedFilterConfiguration : IEntityTypeConfiguration<SavedFil
             .HasForeignKey(x => x.UserId)
             .OnDelete(DeleteBehavior.Cascade);
     }
+
+    public sealed class SavedCollectionViewConfiguration : IEntityTypeConfiguration<SavedCollectionView>
+    {
+        public void Configure(EntityTypeBuilder<SavedCollectionView> b)
+        {
+            b.ToTable("SavedCollectionViews");
+            b.HasKey(x => x.Id);
+            b.Property(x => x.Name).HasMaxLength(80).IsRequired();
+            b.Property(x => x.Type).HasMaxLength(16).IsRequired();
+            b.Property(x => x.ConfigJson).HasColumnType("TEXT").IsRequired();
+            b.HasIndex(x => new { x.CollectionId, x.UserId });
+            b.HasIndex(x => new { x.CollectionId, x.UserId, x.Name }).IsUnique();
+
+            b.HasOne<Collection>().WithMany().HasForeignKey(x => x.CollectionId).OnDelete(DeleteBehavior.Cascade);
+            b.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+        }
+    }
 }
 
 public sealed class ShareLinkConfiguration : IEntityTypeConfiguration<ShareLink>

@@ -45,6 +45,7 @@ public static class DependencyInjection
         services.AddScoped<IRecordService, RecordService>();
         services.AddScoped<IImportService, ImportService>();
         services.AddScoped<ISavedFilterService, SavedFilterService>();
+        services.AddScoped<ISavedCollectionViewService, SavedCollectionViewService>();
         services.AddScoped<IShareLinkService, ShareLinkService>();
         services.AddScoped<ICollaboratorService, CollaboratorService>();
         return services;

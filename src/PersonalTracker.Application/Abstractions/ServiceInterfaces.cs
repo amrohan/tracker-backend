@@ -74,6 +74,14 @@ public interface ISavedFilterService
     Task DeleteAsync(Guid id, CancellationToken ct);
 }
 
+public interface ISavedCollectionViewService
+{
+    Task<IReadOnlyList<SavedCollectionViewDto>> ListAsync(Guid collectionId, CancellationToken ct);
+    Task<SavedCollectionViewDto> CreateAsync(Guid collectionId, SavedCollectionViewRequest request, CancellationToken ct);
+    Task<SavedCollectionViewDto> UpdateAsync(Guid collectionId, Guid id, SavedCollectionViewRequest request, CancellationToken ct);
+    Task DeleteAsync(Guid collectionId, Guid id, CancellationToken ct);
+}
+
 public interface IShareLinkService
 {
     Task<IReadOnlyList<ShareLinkDto>> ListAsync(Guid collectionId, CancellationToken ct);

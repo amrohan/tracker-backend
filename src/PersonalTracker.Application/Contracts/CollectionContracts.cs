@@ -44,3 +44,9 @@ public sealed record FieldTypeInfoDto(
 public sealed record SavedFilterDto(Guid Id, Guid CollectionId, string Name, string FiltersJson, DateTime CreatedAt, DateTime UpdatedAt);
 
 public sealed record SavedFilterRequest(string Name, string FiltersJson);
+
+public sealed record SavedCollectionViewDto(
+    Guid Id, Guid CollectionId, string Name, string Type, string ConfigJson,
+    DateTime CreatedAt, DateTime UpdatedAt);
+
+public sealed record SavedCollectionViewRequest(string Name, string Type, string ConfigJson);

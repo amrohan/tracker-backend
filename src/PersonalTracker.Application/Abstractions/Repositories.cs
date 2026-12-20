@@ -73,6 +73,14 @@ public interface ISavedFilterRepository
     void Remove(SavedFilter filter);
 }
 
+public interface ISavedCollectionViewRepository
+{
+    Task<List<SavedCollectionView>> ListAsync(Guid collectionId, Guid userId, CancellationToken ct);
+    Task<SavedCollectionView?> GetAsync(Guid id, Guid collectionId, Guid userId, CancellationToken ct);
+    Task AddAsync(SavedCollectionView view, CancellationToken ct);
+    void Remove(SavedCollectionView view);
+}
+
 public interface IShareLinkRepository
 {
     Task<List<ShareLink>> ListByCollectionAsync(Guid collectionId, Guid ownerId, CancellationToken ct);

@@ -14,6 +14,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<Field> Fields => Set<Field>();
     public DbSet<TrackerRecord> Records => Set<TrackerRecord>();
     public DbSet<SavedFilter> SavedFilters => Set<SavedFilter>();
+    public DbSet<SavedCollectionView> SavedCollectionViews => Set<SavedCollectionView>();
     public DbSet<ShareLink> ShareLinks => Set<ShareLink>();
     public DbSet<CollectionCollaborator> CollectionCollaborators => Set<CollectionCollaborator>();
 
