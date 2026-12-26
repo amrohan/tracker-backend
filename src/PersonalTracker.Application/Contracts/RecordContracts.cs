@@ -12,6 +12,11 @@ public sealed record RecordListResult(
 
 public sealed record RecordDetailResult(RecordDto Record, IReadOnlyDictionary<Guid, RecordReferenceDto> References);
 
+public sealed record GlobalSearchRecordDto(
+    Guid CollectionId, string CollectionName, string CollectionIcon, string? TitleFieldKey, RecordDto Record);
+
+public sealed record GlobalSearchResultDto(IReadOnlyList<GlobalSearchRecordDto> Records);
+
 public sealed record SaveRecordRequest(Dictionary<string, JsonElement> Values, long? Version);
 
 public sealed record RecordFilter(Guid FieldId, FilterOperator Operator, JsonElement? Value, JsonElement? Value2);

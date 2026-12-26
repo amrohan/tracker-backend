@@ -43,6 +43,7 @@ public static class DependencyInjection
         services.AddScoped<IFieldService, FieldService>();
         services.AddScoped<ICoverService, CoverService>();
         services.AddScoped<IRecordService, RecordService>();
+        services.AddScoped<IGlobalSearchService, GlobalSearchService>();
         services.AddScoped<IImportService, ImportService>();
         services.AddScoped<ISavedFilterService, SavedFilterService>();
         services.AddScoped<ISavedCollectionViewService, SavedCollectionViewService>();

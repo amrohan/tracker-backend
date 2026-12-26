@@ -51,6 +51,11 @@ public interface IRecordService
     Task DeleteAsync(Guid id, bool force, CancellationToken ct);
 }
 
+public interface IGlobalSearchService
+{
+    Task<GlobalSearchResultDto> SearchAsync(string? query, CancellationToken ct);
+}
+
 /// <summary>Turns record ids into human readable labels using each target collection's title field.</summary>
 public interface IReferenceResolver
 {

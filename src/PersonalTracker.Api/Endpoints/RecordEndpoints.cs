@@ -42,6 +42,10 @@ public static class RecordEndpoints
     {
         var group = app.MapGroup("/api").WithTags("Records").RequireAuthorization();
 
+        group.MapGet("/search",
+            (string? q, IGlobalSearchService s, CancellationToken ct) => s.SearchAsync(q, ct))
+            .WithTags("Search");
+
         group.MapGet("/collections/{collectionId:guid}/records",
             (Guid collectionId, [AsParameters] RecordQueryParams query, IRecordService s, CancellationToken ct) =>
                 s.ListAsync(collectionId, query.ToQuery(), ct));
