@@ -101,6 +101,11 @@ public sealed class FormulaIntegrationTests
         Assert.Equal(1, list!.Total);
         Assert.Equal(24m, list.Items[0].Values["total"].GetDecimal());
 
+        var formulaSearch = await client.GetFromJsonAsync<RecordListResult>(
+            $"/api/collections/{collection.Id}/records?search=24", JsonDefaults.Options);
+        Assert.Equal(1, formulaSearch!.Total);
+        Assert.Equal(24m, formulaSearch.Items[0].Values["total"].GetDecimal());
+
         var rename = await client.PatchAsJsonAsync($"/api/fields/{amountField.Id}", new UpdateFieldRequest(
             "Principal", null, null, null, null, null, null, null), JsonDefaults.Options);
         rename.EnsureSuccessStatusCode();

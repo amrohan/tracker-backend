@@ -74,9 +74,10 @@ public sealed class RecordPageRepository(AppDbContext db, IFieldTypeRegistry reg
                 .ToArray();
         if (tokens.Any(token => token.Any(c => c > 0x7f))) return null;
 
-        var searchableFields = fields.Where(f => registry.Get(f.Type).IsSearchable).ToList();
+        var searchableFields = fields.Where(f => registry.Get(f.Type).IsSearchableFor(f)).ToList();
         if (searchableFields.Any(f => f.Type is
-            FieldType.RichText or FieldType.Reference or FieldType.MultiReference or FieldType.MultiSelect))
+            FieldType.RichText or FieldType.Reference or FieldType.MultiReference or FieldType.MultiSelect or
+                FieldType.Formula or FieldType.Lookup or FieldType.Rollup))
             return null;
 
         var functions = Expression.Property(null, typeof(EF).GetProperty(nameof(EF.Functions))!);

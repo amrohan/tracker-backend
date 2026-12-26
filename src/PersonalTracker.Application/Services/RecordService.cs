@@ -31,7 +31,11 @@ public sealed class RecordService(
             .Where(f => f.Type is FieldType.Formula or FieldType.Lookup or FieldType.Rollup)
             .Select(f => f.Id)
             .ToHashSet();
-        var queryUsesComputedField = !string.IsNullOrWhiteSpace(query.Search)
+        var searchesComputedField = !string.IsNullOrWhiteSpace(query.Search) &&
+                                    collectionFields.Any(field =>
+                                        computedIds.Contains(field.Id) &&
+                                        registry.Get(field.Type).IsSearchableFor(field));
+        var queryUsesComputedField = searchesComputedField
                                      || query.Filters.Any(filter => computedIds.Contains(filter.FieldId))
                                      || Guid.TryParse(query.SortBy, out var sortId) && computedIds.Contains(sortId);
         var page = queryUsesComputedField
