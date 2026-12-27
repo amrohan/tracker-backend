@@ -106,6 +106,25 @@ public sealed class ChecklistFieldHandler : FieldTypeHandlerBase
     public override ValueKind Kind => ValueKind.Text;
     public override bool IsSearchable => false;
 
+    public override FieldConfig NormalizeConfig(FieldConfig? input, ConfigContext context, ErrorBag errors) => new()
+    {
+        GroupLabel = CleanLabel(input?.GroupLabel, "config.groupLabel", errors),
+        ItemLabel = CleanLabel(input?.ItemLabel, "config.itemLabel", errors),
+        DoneLabel = CleanLabel(input?.DoneLabel, "config.doneLabel", errors)
+    };
+
+    private static string? CleanLabel(string? raw, string errorKey, ErrorBag errors)
+    {
+        var trimmed = raw?.Trim();
+        if (string.IsNullOrEmpty(trimmed)) return null;
+        if (trimmed.Length > 40)
+        {
+            errors.Add(errorKey, "Label must be at most 40 characters.");
+            return trimmed[..40];
+        }
+        return trimmed;
+    }
+
     public override object? NormalizeValue(JsonElement value, Field field, JsonElement? existing, out string? error) =>
         ChecklistContent.NormalizeAndValidate(value, out error);
 
@@ -202,7 +221,12 @@ public sealed class NumberFieldHandler(FieldType type, string label, bool isCurr
 
     public override FieldConfig NormalizeConfig(FieldConfig? input, ConfigContext context, ErrorBag errors)
     {
-        var config = new FieldConfig { Min = input?.Min, Max = input?.Max };
+        var config = new FieldConfig
+        {
+            Min = input?.Min,
+            Max = input?.Max,
+            UseGrouping = isCurrency ? null : input?.UseGrouping
+        };
         if (isCurrency)
         {
             var code = input?.Currency?.Trim().ToUpperInvariant();

@@ -21,4 +21,8 @@ public sealed class FieldConfig
     public FieldType? TargetFieldType { get; set; }
     public ValueKind? ComputedValueKind { get; set; }
     public bool? RelationIsMultiple { get; set; }
+    public bool? UseGrouping { get; set; }
+    public string? GroupLabel { get; set; }
+    public string? ItemLabel { get; set; }
+    public string? DoneLabel { get; set; }
 }
