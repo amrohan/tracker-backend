@@ -99,6 +99,20 @@ public sealed class RichTextFieldHandler : FieldTypeHandlerBase
     }
 }
 
+public sealed class ChecklistFieldHandler : FieldTypeHandlerBase
+{
+    public override FieldType Type => FieldType.Checklist;
+    public override string Label => "Checklist";
+    public override ValueKind Kind => ValueKind.Text;
+    public override bool IsSearchable => false;
+
+    public override object? NormalizeValue(JsonElement value, Field field, JsonElement? existing, out string? error) =>
+        ChecklistContent.NormalizeAndValidate(value, out error);
+
+    public override string? ToDisplayText(JsonElement value, Field field) =>
+        ChecklistContent.ToSummaryText(value);
+}
+
 public sealed class UrlFieldHandler : FieldTypeHandlerBase
 {
     public override FieldType Type => FieldType.Url;

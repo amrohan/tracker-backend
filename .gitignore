@@ -15,3 +15,4 @@ src/PersonalTracker.Api/appsettings.json
 src/PersonalTracker.Api/appsettings.*.json
 !src/PersonalTracker.Api/appsettings.example.json
 !src/PersonalTracker.Api/appsettings.Development.example.json
+tracker-api.tar.gz

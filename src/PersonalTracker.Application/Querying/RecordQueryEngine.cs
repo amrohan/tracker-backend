@@ -68,14 +68,14 @@ public sealed class RecordQueryEngine(
         IEnumerable<RecordRow> sorted;
         if (sortField is null)
         {
-            var byUpdated = string.Equals(query.SortBy, "updatedAt", StringComparison.OrdinalIgnoreCase);
-            sorted = byUpdated
+            var byCreated = string.Equals(query.SortBy, "createdAt", StringComparison.OrdinalIgnoreCase);
+            sorted = byCreated
                 ? (descending
-                    ? filtered.OrderByDescending(r => r.Entity.UpdatedAt)
-                    : filtered.OrderBy(r => r.Entity.UpdatedAt))
-                : (descending
                     ? filtered.OrderByDescending(r => r.Entity.CreatedAt)
-                    : filtered.OrderBy(r => r.Entity.CreatedAt));
+                    : filtered.OrderBy(r => r.Entity.CreatedAt))
+                : (descending
+                    ? filtered.OrderByDescending(r => r.Entity.UpdatedAt)
+                    : filtered.OrderBy(r => r.Entity.UpdatedAt));
         }
         else
         {

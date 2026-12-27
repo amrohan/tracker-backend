@@ -11,6 +11,7 @@ public static class DependencyInjection
         services.AddSingleton<IFieldTypeHandler>(new TextFieldHandler(FieldType.Text, "Text", 500));
         services.AddSingleton<IFieldTypeHandler>(new TextFieldHandler(FieldType.LongText, "Long text", 20_000));
         services.AddSingleton<IFieldTypeHandler, RichTextFieldHandler>();
+        services.AddSingleton<IFieldTypeHandler, ChecklistFieldHandler>();
         services.AddSingleton<IFieldTypeHandler, UrlFieldHandler>();
         services.AddSingleton<IFieldTypeHandler, FormulaFieldHandler>();
         services.AddSingleton<IFieldTypeHandler>(new NumberFieldHandler(FieldType.Number, "Number", isCurrency: false));

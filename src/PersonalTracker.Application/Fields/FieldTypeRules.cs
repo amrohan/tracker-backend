@@ -79,6 +79,6 @@ public static class TitleFieldPicker
         return ordered.FirstOrDefault(f => f.IsTitle)
                ?? ordered.FirstOrDefault(f => f.Type == FieldType.Text)
                ?? ordered.FirstOrDefault(f => f.Type is not (
-                   FieldType.Reference or FieldType.MultiReference or FieldType.Formula or FieldType.Lookup or FieldType.Rollup));
+                   FieldType.Reference or FieldType.MultiReference or FieldType.Formula or FieldType.Lookup or FieldType.Rollup or FieldType.Checklist));
     }
 }

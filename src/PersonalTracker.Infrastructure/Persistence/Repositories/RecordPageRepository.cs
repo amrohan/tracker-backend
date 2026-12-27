@@ -231,22 +231,22 @@ public sealed class RecordPageRepository(AppDbContext db, IFieldTypeRegistry reg
     {
         var sortBy = query.SortBy;
         if (string.IsNullOrWhiteSpace(sortBy) ||
-            sortBy.Equals("createdAt", StringComparison.OrdinalIgnoreCase))
-        {
-            var created = Expression.Lambda(
-                Expression.Property(record, nameof(TrackerRecord.CreatedAt)), record);
-            return ThenOrder(
-                Order(records, created, query.SortDirection == SortDirection.Desc
-                    ? nameof(Queryable.OrderByDescending) : nameof(Queryable.OrderBy)),
-                Expression.Lambda(Expression.Property(record, nameof(TrackerRecord.Id)), record),
-                nameof(Queryable.ThenBy));
-        }
-        if (sortBy.Equals("updatedAt", StringComparison.OrdinalIgnoreCase))
+            sortBy.Equals("updatedAt", StringComparison.OrdinalIgnoreCase))
         {
             var updated = Expression.Lambda(
                 Expression.Property(record, nameof(TrackerRecord.UpdatedAt)), record);
             return ThenOrder(
                 Order(records, updated, query.SortDirection == SortDirection.Desc
+                    ? nameof(Queryable.OrderByDescending) : nameof(Queryable.OrderBy)),
+                Expression.Lambda(Expression.Property(record, nameof(TrackerRecord.Id)), record),
+                nameof(Queryable.ThenBy));
+        }
+        if (sortBy.Equals("createdAt", StringComparison.OrdinalIgnoreCase))
+        {
+            var created = Expression.Lambda(
+                Expression.Property(record, nameof(TrackerRecord.CreatedAt)), record);
+            return ThenOrder(
+                Order(records, created, query.SortDirection == SortDirection.Desc
                     ? nameof(Queryable.OrderByDescending) : nameof(Queryable.OrderBy)),
                 Expression.Lambda(Expression.Property(record, nameof(TrackerRecord.Id)), record),
                 nameof(Queryable.ThenBy));
